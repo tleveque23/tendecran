@@ -158,6 +158,36 @@ final class SyncService {
         }
     }
 
+#if DEBUG
+    /// Crée puis supprime un enregistrement de chaque type, avec tous ses champs remplis,
+    /// pour que CloudKit crée le schéma complet dans l'environnement de développement.
+    /// À faire une fois avant « Deploy Schema Changes » dans CloudKit Console.
+    func initializeDevelopmentSchema() async throws {
+        guard role == .owner, let zoneID else {
+            throw CKError(.zoneNotFound)
+        }
+        let session = ScreenSession(recordName: SyncRecordType.session.makeRecordName("schema"), childID: "schema", deviceID: "schema", deviceName: "schema")
+        session.end = .now
+        let parent = ParentProfile(recordName: SyncRecordType.parent.makeRecordName("schema"), name: "schema")
+        parent.passwordHash = Data([1])
+        parent.passwordSalt = Data([1])
+        let models: [any RecordConvertible] = [
+            FamilyInfo(recordName: SyncRecordType.family.makeRecordName("schema"), name: "schema"),
+            parent,
+            ChildProfile(recordName: SyncRecordType.child.makeRecordName("schema"), name: "schema"),
+            DayOverride(recordName: SyncRecordType.dayOverride.makeRecordName("schema"), childID: "schema", day: "2000-01-01", minutes: 1, note: "schema"),
+            TimeAdjustment(recordName: SyncRecordType.adjustment.makeRecordName("schema"), childID: "schema", day: "2000-01-01", minutes: 1, reason: "schema", authorName: "schema"),
+            session,
+            OverrunEvent(recordName: SyncRecordType.overrun.makeRecordName("schema"), childID: "schema", childName: "schema", sessionID: "schema", day: "2000-01-01"),
+        ]
+        let records = models.map { $0.makeRecord(zoneID: zoneID) }
+        let database = container.privateCloudDatabase
+        _ = try await database.modifyRecords(saving: records, deleting: [])
+        _ = try await database.modifyRecords(saving: [], deleting: records.map(\.recordID))
+        logger.notice("Schéma CloudKit de développement initialisé")
+    }
+#endif
+
     // MARK: - Invitation
 
     func acceptShare(from url: URL) async throws {

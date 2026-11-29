@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var confirmLeave = false
     @State private var isPublishing = false
     @State private var publishError: String?
+    @State private var schemaMessage: String?
 
     private var currentParent: ParentProfile? {
         parents.first { $0.recordName == session.parentID }
@@ -181,6 +182,16 @@ struct SettingsView: View {
                     }
                 }
                 syncNowButton
+#if DEBUG
+                Button {
+                    initializeSchema()
+                } label: {
+                    Label("Préparer le schéma CloudKit (développeur)", systemImage: "hammer")
+                }
+                if let schemaMessage {
+                    Text(schemaMessage).font(.footnote).foregroundStyle(.secondary)
+                }
+#endif
 
             case .participant:
                 Text("Cet appareil est connecté à la famille d'un autre compte iCloud.")
@@ -234,6 +245,20 @@ struct SettingsView: View {
             isPublishing = false
         }
     }
+
+#if DEBUG
+    private func initializeSchema() {
+        schemaMessage = "Préparation…"
+        Task {
+            do {
+                try await sync.initializeDevelopmentSchema()
+                schemaMessage = "Schéma créé. Déployez-le en production dans CloudKit Console."
+            } catch {
+                schemaMessage = "Échec : \(error.localizedDescription)"
+            }
+        }
+    }
+#endif
 
     private func copy(_ text: String) {
 #if os(iOS)
