@@ -1,0 +1,414 @@
+import Foundation
+import CloudKit
+import SwiftData
+import os
+
+/// Synchronisation CloudKit via CKSyncEngine.
+///
+/// Le parent administrateur possède une zone « Famille » dans sa base privée, partagée en entier
+/// (CKShare de zone) avec l'autre parent et les appareils des enfants, qui y accèdent par leur base partagée.
+@Observable
+final class SyncService {
+    enum Role: String {
+        /// Aucune famille iCloud configurée sur cet appareil
+        case none
+        /// Propriétaire de la zone (parent administrateur principal)
+        case owner
+        /// Participant ayant accepté l'invitation
+        case participant
+    }
+
+    enum Status: Equatable {
+        case disabled
+        case idle
+        case syncing
+        case failed(String)
+    }
+
+    static let containerIdentifier = "iCloud.com.tleveque.TempsDecrans"
+    static let zoneName = "Famille"
+    static let overrunSubscriptionID = "overrun-alerts"
+
+    private(set) var role: Role
+    private(set) var status: Status = .disabled
+    private(set) var lastSyncDate: Date?
+    private(set) var shareURL: URL?
+
+    /// Appelé après l'application de changements reçus du serveur
+    @ObservationIgnored var onRemoteChanges: (() -> Void)?
+    /// Appelé lorsque la famille n'existe plus (partage révoqué, compte changé)
+    @ObservationIgnored var onFamilyRemoved: (() -> Void)?
+
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private var engine: CKSyncEngine?
+    @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private let logger = Logger(subsystem: "com.tleveque.TempsDecrans", category: "Sync")
+
+    private enum Keys {
+        static let role = "sync.role"
+        static let zoneOwner = "sync.zoneOwner"
+        static let shareURL = "sync.shareURL"
+        static let lastSync = "sync.lastSync"
+    }
+
+    private var container: CKContainer { CKContainer(identifier: Self.containerIdentifier) }
+
+    private var zoneID: CKRecordZone.ID? {
+        guard let owner = defaults.string(forKey: Keys.zoneOwner) else { return nil }
+        return CKRecordZone.ID(zoneName: Self.zoneName, ownerName: owner)
+    }
+
+    private var stateURL: URL {
+        URL.applicationSupportDirectory.appending(path: "CKSyncEngineState.plist")
+    }
+
+    init(context: ModelContext) {
+        self.context = context
+        role = Role(rawValue: defaults.string(forKey: Keys.role) ?? "") ?? .none
+        shareURL = defaults.url(forKey: Keys.shareURL)
+        lastSyncDate = defaults.object(forKey: Keys.lastSync) as? Date
+    }
+
+    var isEnabled: Bool { role != .none }
+
+    // MARK: - Démarrage
+
+    func start() {
+        guard role != .none, engine == nil, zoneID != nil else { return }
+        let database = role == .owner ? container.privateCloudDatabase : container.sharedCloudDatabase
+        var configuration = CKSyncEngine.Configuration(database: database, stateSerialization: loadState(), delegate: self)
+        configuration.automaticallySync = true
+        engine = CKSyncEngine(configuration)
+        status = .idle
+    }
+
+    func syncNow() async {
+        guard let engine else { return }
+        do {
+            try await engine.fetchChanges()
+            try await engine.sendChanges()
+        } catch {
+            logger.error("Synchronisation manuelle échouée : \(error.localizedDescription)")
+            status = .failed(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Création et partage
+
+    /// Crée la zone familiale et son partage dans la base privée du parent administrateur
+    func createFamilyZone(named name: String) async throws {
+        let zoneID = CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName)
+        let database = container.privateCloudDatabase
+        status = .syncing
+        do {
+            _ = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])
+
+            let share = CKShare(recordZoneID: zoneID)
+            share[CKShare.SystemFieldKey.title] = name as NSString
+            share.publicPermission = .readWrite
+            let (results, _) = try await database.modifyRecords(saving: [share], deleting: [])
+            if let saved = try results[share.recordID]?.get() as? CKShare {
+                setShareURL(saved.url)
+            }
+
+            do {
+                try await installOverrunSubscription(zoneID: zoneID)
+            } catch {
+                logger.error("Abonnement aux dépassements impossible : \(error.localizedDescription)")
+            }
+
+            defaults.set(CKCurrentUserDefaultName, forKey: Keys.zoneOwner)
+            setRole(.owner)
+            start()
+            enqueueAllLocalRecords()
+            status = .idle
+        } catch {
+            status = .failed(error.localizedDescription)
+            throw error
+        }
+    }
+
+    /// Notification visible chez le parent administrateur quand un enfant dépasse son temps
+    private func installOverrunSubscription(zoneID: CKRecordZone.ID) async throws {
+        let subscription = CKQuerySubscription(
+            recordType: SyncRecordType.overrun.rawValue,
+            predicate: NSPredicate(value: true),
+            subscriptionID: Self.overrunSubscriptionID,
+            options: [.firesOnRecordCreation]
+        )
+        subscription.zoneID = zoneID
+        let info = CKSubscription.NotificationInfo()
+        info.titleLocalizationKey = "OVERRUN_ALERT_TITLE"
+        info.alertLocalizationKey = "OVERRUN_ALERT_BODY"
+        info.alertLocalizationArgs = [Field.childName]
+        info.soundName = "default"
+        subscription.notificationInfo = info
+        _ = try await container.privateCloudDatabase.modifySubscriptions(saving: [subscription], deleting: [])
+    }
+
+    func refreshShareURL() async {
+        guard role == .owner, let zoneID else { return }
+        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+        do {
+            if let share = try await container.privateCloudDatabase.record(for: shareID) as? CKShare {
+                setShareURL(share.url)
+            }
+        } catch {
+            logger.error("Lecture du partage impossible : \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Invitation
+
+    func acceptShare(from url: URL) async throws {
+        let metadata = try await container.shareMetadata(for: url)
+        try await accept(metadata: metadata)
+    }
+
+    func accept(metadata: CKShare.Metadata) async throws {
+        guard metadata.participantRole != .owner else { return }
+        status = .syncing
+        do {
+            _ = try await container.accept(metadata)
+            defaults.set(metadata.share.recordID.zoneID.ownerName, forKey: Keys.zoneOwner)
+            setRole(.participant)
+            start()
+            try await engine?.fetchChanges()
+            status = .idle
+        } catch {
+            status = .failed(error.localizedDescription)
+            throw error
+        }
+    }
+
+    // MARK: - Changements locaux
+
+    func enqueueSave(_ recordNames: [String]) {
+        guard let engine, let zoneID else { return }
+        engine.state.add(pendingRecordZoneChanges: recordNames.map {
+            .saveRecord(CKRecord.ID(recordName: $0, zoneID: zoneID))
+        })
+    }
+
+    func enqueueDelete(_ recordNames: [String]) {
+        guard let engine, let zoneID else { return }
+        engine.state.add(pendingRecordZoneChanges: recordNames.map {
+            .deleteRecord(CKRecord.ID(recordName: $0, zoneID: zoneID))
+        })
+    }
+
+    private func enqueueAllLocalRecords() {
+        enqueueSave(context.allSyncModels().map(\.recordName))
+    }
+
+    // MARK: - Réinitialisation
+
+    /// Oublie la famille sur cet appareil (les données iCloud ne sont pas supprimées)
+    func resetLocalState() {
+        engine = nil
+        try? FileManager.default.removeItem(at: stateURL)
+        defaults.removeObject(forKey: Keys.zoneOwner)
+        defaults.removeObject(forKey: Keys.lastSync)
+        setShareURL(nil)
+        setRole(.none)
+        lastSyncDate = nil
+        status = .disabled
+    }
+
+    // MARK: - Persistance
+
+    private func setRole(_ role: Role) {
+        self.role = role
+        defaults.set(role.rawValue, forKey: Keys.role)
+    }
+
+    private func setShareURL(_ url: URL?) {
+        shareURL = url
+        defaults.set(url, forKey: Keys.shareURL)
+    }
+
+    private func loadState() -> CKSyncEngine.State.Serialization? {
+        guard let data = try? Data(contentsOf: stateURL) else { return nil }
+        return try? PropertyListDecoder().decode(CKSyncEngine.State.Serialization.self, from: data)
+    }
+
+    private func saveState(_ state: CKSyncEngine.State.Serialization) {
+        do {
+            try FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try PropertyListEncoder().encode(state)
+            try data.write(to: stateURL, options: .atomic)
+        } catch {
+            logger.error("Sauvegarde de l'état de synchro impossible : \(error.localizedDescription)")
+        }
+    }
+
+    private func markSynced() {
+        let now = Date.now
+        lastSyncDate = now
+        defaults.set(now, forKey: Keys.lastSync)
+        if case .failed = status { return }
+        status = .idle
+    }
+
+    // MARK: - Application des changements serveur
+
+    private func applyFetched(_ changes: CKSyncEngine.Event.FetchedRecordZoneChanges) {
+        let pending = Set(engine?.state.pendingRecordZoneChanges ?? [])
+        for modification in changes.modifications {
+            let record = modification.record
+            let recordName = record.recordID.recordName
+            guard let type = SyncRecordType(rawValue: record.recordType) else { continue }
+
+            if let local = context.syncModel(recordName: recordName) {
+                let hasLocalEdit = pending.contains(.saveRecord(record.recordID))
+                if hasLocalEdit && local.modifiedAt > record.modifiedAtValue {
+                    // La modification locale est plus récente : on garde nos valeurs, mais on adopte l'étiquette serveur
+                    local.ckSystemFields = record.encodedSystemFields
+                } else {
+                    local.apply(record)
+                    local.modifiedAt = record.modifiedAtValue
+                    local.ckSystemFields = record.encodedSystemFields
+                }
+            } else {
+                let model = context.insertSyncModel(type: type, recordName: recordName)
+                model.apply(record)
+                model.modifiedAt = record.modifiedAtValue
+                model.ckSystemFields = record.encodedSystemFields
+            }
+        }
+
+        for deletion in changes.deletions {
+            if let local = context.syncModel(recordName: deletion.recordID.recordName) {
+                context.delete(local)
+            }
+        }
+
+        try? context.save()
+        if !changes.modifications.isEmpty || !changes.deletions.isEmpty {
+            onRemoteChanges?()
+        }
+    }
+
+    private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, engine: CKSyncEngine) {
+        for record in sent.savedRecords {
+            context.syncModel(recordName: record.recordID.recordName)?.ckSystemFields = record.encodedSystemFields
+        }
+
+        var retry: [CKSyncEngine.PendingRecordZoneChange] = []
+        for failure in sent.failedRecordSaves {
+            let recordID = failure.record.recordID
+            let local = context.syncModel(recordName: recordID.recordName)
+            switch failure.error.code {
+            case .serverRecordChanged:
+                // Conflit : « dernière modification gagne »
+                guard let server = failure.error.serverRecord, let local else { continue }
+                if local.modifiedAt > server.modifiedAtValue {
+                    local.ckSystemFields = server.encodedSystemFields
+                    retry.append(.saveRecord(recordID))
+                } else {
+                    local.apply(server)
+                    local.modifiedAt = server.modifiedAtValue
+                    local.ckSystemFields = server.encodedSystemFields
+                }
+            case .unknownItem:
+                local?.ckSystemFields = nil
+                retry.append(.saveRecord(recordID))
+            case .zoneNotFound, .userDeletedZone:
+                if role == .owner, let zoneID {
+                    engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
+                    local?.ckSystemFields = nil
+                    retry.append(.saveRecord(recordID))
+                } else {
+                    familyRemoved()
+                    return
+                }
+            case .networkFailure, .networkUnavailable, .serviceUnavailable, .requestRateLimited, .zoneBusy, .notAuthenticated, .operationCancelled:
+                // CKSyncEngine réessaie automatiquement
+                break
+            default:
+                logger.error("Envoi échoué pour \(recordID.recordName) : \(failure.error.localizedDescription)")
+            }
+        }
+        if !retry.isEmpty {
+            engine.state.add(pendingRecordZoneChanges: retry)
+        }
+        try? context.save()
+    }
+
+    private func familyRemoved() {
+        logger.notice("La famille n'est plus accessible sur cet appareil")
+        resetLocalState()
+        context.deleteAllFamilyData()
+        onFamilyRemoved?()
+    }
+}
+
+extension SyncService: CKSyncEngineDelegate {
+    func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        switch event {
+        case .stateUpdate(let update):
+            saveState(update.stateSerialization)
+
+        case .accountChange(let change):
+            switch change.changeType {
+            case .signIn:
+                break
+            case .signOut, .switchAccounts:
+                familyRemoved()
+            @unknown default:
+                break
+            }
+
+        case .fetchedDatabaseChanges(let changes):
+            if changes.deletions.contains(where: { $0.zoneID.zoneName == Self.zoneName }) {
+                familyRemoved()
+            }
+
+        case .fetchedRecordZoneChanges(let changes):
+            applyFetched(changes)
+
+        case .sentRecordZoneChanges(let sent):
+            handleSent(sent, engine: syncEngine)
+
+        case .willFetchChanges, .willSendChanges:
+            status = .syncing
+
+        case .didFetchChanges, .didSendChanges:
+            markSynced()
+
+        default:
+            break
+        }
+    }
+
+    func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        let scope = context.options.scope
+        let changes = syncEngine.state.pendingRecordZoneChanges.filter { scope.contains($0) }
+        guard !changes.isEmpty else { return nil }
+
+        var recordsToSave: [CKRecord] = []
+        var idsToDelete: [CKRecord.ID] = []
+        var orphans: [CKSyncEngine.PendingRecordZoneChange] = []
+
+        for change in changes.prefix(300) {
+            switch change {
+            case .saveRecord(let id):
+                if let model = self.context.syncModel(recordName: id.recordName) {
+                    recordsToSave.append(model.makeRecord(zoneID: id.zoneID))
+                } else {
+                    orphans.append(change)
+                }
+            case .deleteRecord(let id):
+                idsToDelete.append(id)
+            @unknown default:
+                break
+            }
+        }
+
+        if !orphans.isEmpty {
+            syncEngine.state.remove(pendingRecordZoneChanges: orphans)
+        }
+        guard !recordsToSave.isEmpty || !idsToDelete.isEmpty else { return nil }
+        return CKSyncEngine.RecordZoneChangeBatch(recordsToSave: recordsToSave, recordIDsToDelete: idsToDelete)
+    }
+}

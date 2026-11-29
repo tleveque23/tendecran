@@ -1,0 +1,558 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "%@ – %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "%@ / %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ h" : {
+
+    },
+    "%@ par semaine" : {
+
+    },
+    "%@ utilisés sur %@ accordés" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ utilisés sur %2$@ accordés"
+          }
+        }
+      }
+    },
+    "%@, accordé %@, utilisé %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, accordé %2$@, utilisé %3$@"
+          }
+        }
+      }
+    },
+    "+%lld" : {
+
+    },
+    "+1 h" : {
+
+    },
+    "−%lld" : {
+
+    },
+    "Accès réservé aux parents" : {
+
+    },
+    "Accordé" : {
+
+    },
+    "Accordé %@" : {
+
+    },
+    "Activer la synchronisation iCloud" : {
+
+    },
+    "Administrateur principal" : {
+
+    },
+    "Ajouter" : {
+
+    },
+    "Ajouter %lld minutes" : {
+
+    },
+    "Ajouter ou retirer du temps" : {
+
+    },
+    "Ajouter un enfant" : {
+
+    },
+    "Ajouter un parent" : {
+
+    },
+    "Ajouter une heure" : {
+
+    },
+    "Ajoutez un enfant dans les réglages." : {
+
+    },
+    "Ajustement" : {
+
+    },
+    "Annuler" : {
+
+    },
+    "Arrêté" : {
+
+    },
+    "Arrêter" : {
+
+    },
+    "Arrêter le minuteur" : {
+
+    },
+    "Au moins 4 caractères. Il protège l'accès au mode parent." : {
+
+    },
+    "Aucun enfant" : {
+
+    },
+    "Aucune session" : {
+
+    },
+    "Aujourd'hui" : {
+
+    },
+    "Autre…" : {
+
+    },
+    "Avatar" : {
+
+    },
+    "Avatar %@" : {
+
+    },
+    "Bientôt terminé" : {
+
+    },
+    "Bonjour %@ !" : {
+
+    },
+    "Calendrier" : {
+
+    },
+    "Ce parent choisira son mot de passe à sa première connexion au mode parent." : {
+
+    },
+    "Cet appareil" : {
+
+    },
+    "Cet appareil doit être connecté à iCloud." : {
+
+    },
+    "Cet appareil est connecté à la famille d'un autre compte iCloud." : {
+
+    },
+    "Cette période n'a pas commencé." : {
+
+    },
+    "Changer d'enfant" : {
+
+    },
+    "Changer mon mot de passe" : {
+
+    },
+    "Comment rejoindre" : {
+
+    },
+    "Confirmer" : {
+
+    },
+    "Confirmer le mot de passe" : {
+
+    },
+    "Connexion à la famille" : {
+
+    },
+    "Copier le lien d'invitation" : {
+
+    },
+    "Créer" : {
+
+    },
+    "Créer et se connecter" : {
+
+    },
+    "Créer une famille" : {
+
+    },
+    "Créez la famille sur l'appareil d'un parent, puis invitez les appareils des enfants." : {
+
+    },
+    "Démarrer" : {
+
+    },
+    "Dépassement" : {
+
+    },
+    "Depuis %@" : {
+
+    },
+    "En cours" : {
+
+    },
+    "Enfant" : {
+
+    },
+    "Enfants" : {
+
+    },
+    "Enregistrer" : {
+
+    },
+    "Envoyez le lien à cet appareil (Messages, AirDrop, courriel…)." : {
+
+    },
+    "Envoyez le lien à l'appareil de l'enfant et à l'autre parent. Toute personne ayant ce lien peut rejoindre la famille : partagez-le uniquement avec vos proches." : {
+
+    },
+    "Erreur de synchronisation" : {
+
+    },
+    "État" : {
+
+    },
+    "Ex. Famille Tremblay" : {
+
+    },
+    "Exception" : {
+
+    },
+    "Exception pour cette journée" : {
+
+    },
+    "Famille" : {
+
+    },
+    "Fermer" : {
+
+    },
+    "Historique" : {
+
+    },
+    "https://www.icloud.com/share/…" : {
+
+    },
+    "iCloud" : {
+
+    },
+    "iCloud activé" : {
+
+    },
+    "iCloud désactivé" : {
+
+    },
+    "Invitation Tandécran" : {
+
+    },
+    "Inviter un appareil" : {
+
+    },
+    "Jour" : {
+
+    },
+    "Le minuteur sera arrêté à l'enregistrement" : {
+
+    },
+    "Les ajustements s'ajoutent au temps de base de la journée." : {
+
+    },
+    "Les données locales seront effacées de cet appareil. Les données iCloud de la famille sont conservées." : {
+
+    },
+    "Les mots de passe ne correspondent pas." : {
+
+    },
+    "Minuteur arrêté" : {
+
+    },
+    "Minuteur lancé à %@" : {
+
+    },
+    "Mode parent" : {
+
+    },
+    "Modèle du %@ : %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Modèle du %1$@ : %2$@."
+          }
+        }
+      }
+    },
+    "Modèle hebdomadaire" : {
+
+    },
+    "Modèles" : {
+
+    },
+    "Modifications non enregistrées" : {
+
+    },
+    "Moins de 5 minutes" : {
+
+    },
+    "Mois précédent" : {
+
+    },
+    "Mois suivant" : {
+
+    },
+    "Mot de passe" : {
+
+    },
+    "Mot de passe à créer" : {
+
+    },
+    "Mot de passe actuel" : {
+
+    },
+    "Mot de passe incorrect." : {
+
+    },
+    "Mot de passe parent" : {
+
+    },
+    "Nom de la famille" : {
+
+    },
+    "Note (ex. jour férié)" : {
+
+    },
+    "Nouveau" : {
+
+    },
+    "Nouveau mot de passe" : {
+
+    },
+    "Nouvelle famille" : {
+
+    },
+    "Ou collez le lien d'invitation" : {
+
+    },
+    "OVERRUN_ALERT_BODY" : {
+      "comment" : "Notification push reçue par le parent administrateur. %@ = prénom de l'enfant.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a dépassé son temps d'écran d'aujourd'hui."
+          }
+        }
+      }
+    },
+    "OVERRUN_ALERT_TITLE" : {
+      "comment" : "Titre de la notification push de dépassement.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps d'écran dépassé"
+          }
+        }
+      }
+    },
+    "par %@" : {
+
+    },
+    "Parent" : {
+
+    },
+    "Parents" : {
+
+    },
+    "Pas encore de données" : {
+
+    },
+    "Période" : {
+
+    },
+    "Période précédente" : {
+
+    },
+    "Période suivante" : {
+
+    },
+    "Premier enfant" : {
+
+    },
+    "Première connexion : choisissez votre mot de passe (au moins 4 caractères)." : {
+
+    },
+    "Prénom" : {
+
+    },
+    "Prénom de l'enfant" : {
+
+    },
+    "Qui utilise cet appareil ?" : {
+
+    },
+    "Quitter le mode parent" : {
+
+    },
+    "Raison (facultatif)" : {
+
+    },
+    "Rapports" : {
+
+    },
+    "Récupération des données depuis iCloud. Cela peut prendre quelques instants." : {
+
+    },
+    "Récupérer le lien d'invitation" : {
+
+    },
+    "Réessayer" : {
+
+    },
+    "Réglages" : {
+
+    },
+    "Réinitialiser la journée" : {
+
+    },
+    "Rejoindre" : {
+
+    },
+    "Rejoindre une famille" : {
+
+    },
+    "Restant" : {
+
+    },
+    "Retire l'exception et tous les ajustements : la journée revient au modèle hebdomadaire (%@). Les sessions déjà utilisées sont conservées. Rien n'est appliqué avant « Enregistrer »." : {
+
+    },
+    "Retirer" : {
+
+    },
+    "Retirer %lld minutes" : {
+
+    },
+    "Retirer cet appareil" : {
+
+    },
+    "Retirer cet appareil de la famille" : {
+
+    },
+    "Retirer cet appareil de la famille ?" : {
+
+    },
+    "Retour" : {
+
+    },
+    "Se connecter" : {
+
+    },
+    "Semaine de %@" : {
+
+    },
+    "Semaine du %@" : {
+
+    },
+    "Sessions" : {
+
+    },
+    "Son historique et ses réglages seront supprimés sur tous les appareils." : {
+
+    },
+    "Suivant" : {
+
+    },
+    "Supprimer" : {
+
+    },
+    "Supprimer %@ ?" : {
+
+    },
+    "Supprimer cet enfant" : {
+
+    },
+    "sur %@ aujourd'hui" : {
+
+    },
+    "Sur l'appareil du parent administrateur, ouvrez Réglages puis « Inviter un appareil »." : {
+
+    },
+    "Synchronisation…" : {
+
+    },
+    "Synchronisé %@" : {
+
+    },
+    "Synchroniser maintenant" : {
+
+    },
+    "Tandécran" : {
+
+    },
+    "Temps accordé chaque semaine" : {
+
+    },
+    "Temps de base" : {
+
+    },
+    "Temps restant" : {
+
+    },
+    "Total : %@ par semaine. Vous pourrez créer des exceptions dans le calendrier." : {
+
+    },
+    "Touche ce lien pour rejoindre notre famille dans l'app Tandécran." : {
+
+    },
+    "Touchez le lien reçu ici : l'app s'ouvre et rejoint la famille." : {
+
+    },
+    "Type" : {
+
+    },
+    "Un minuteur simple pour gérer son temps d'écran, en confiance." : {
+
+    },
+    "Un parent doit d'abord ajouter un enfant dans le mode parent." : {
+
+    },
+    "Utilisé" : {
+
+    },
+    "Utilisé %@" : {
+
+    },
+    "Utilisé et accordé" : {
+
+    },
+    "Votre prénom" : {
+
+    },
+    "Vous" : {
+
+    },
+    "Vous serez l'administrateur principal. Vous pourrez ajouter un autre parent ensuite." : {
+
+    }
+  },
+  "version" : "1.0"
+}
