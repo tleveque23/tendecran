@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Politique de confidentialité – Tandécran</title>
+  <meta name="description" content="Politique de confidentialité de l'app Tandécran : aucune donnée n'est collectée par le développeur.">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f8fe;
+      --card: #ffffff;
+      --text: #1c2333;
+      --muted: #5b6475;
+      --accent: #2f7cf6;
+      --border: #dde5f3;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1522;
+        --card: #182133;
+        --text: #e8edf7;
+        --muted: #a3adc2;
+        --accent: #6aa5ff;
+        --border: #26314a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 17px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 48px 20px 64px;
+    }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+    header svg { flex: none; }
+    h1 { font-size: 1.9rem; line-height: 1.2; margin: 0; }
+    .updated { color: var(--muted); margin: 0 0 28px; }
+    .summary {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 32px;
+    }
+    .summary p { margin: 0; }
+    h2 { font-size: 1.2rem; margin: 36px 0 8px; }
+    ul { padding-left: 1.3em; }
+    li { margin: 4px 0; }
+    a { color: var(--accent); }
+    footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg width="48" height="48" viewBox="0 0 1024 1024" aria-hidden="true">
+        <rect width="1024" height="1024" rx="230" fill="#cfe2fd"/>
+        <path fill="#2f7cf6" fill-rule="evenodd" d="M 300 248 Q 300 200 348 200 H 676 Q 724 200 724 248 V 262 C 724 382 560 440 548 512 C 560 584 724 642 724 762 V 776 Q 724 824 676 824 H 348 Q 300 824 300 776 V 762 C 300 642 464 584 476 512 C 464 440 300 382 300 262 Z M 364 268 H 660 C 648 316 612 346 592 358 H 432 C 412 346 376 316 364 268 Z M 504 476 Q 512 468 520 476 V 598 C 560 638 638 690 662 756 H 362 C 386 690 464 638 504 598 Z"/>
+      </svg>
+      <h1>Politique de confidentialité de Tandécran</h1>
+    </header>
+    <p class="updated">Dernière mise à jour : 29 novembre 2026</p>
+
+    <div class="summary">
+      <p><strong>En bref :</strong> le développeur de Tandécran ne collecte aucune donnée. Il n'y a ni compte à créer, ni serveur du développeur, ni publicité, ni statistiques d'utilisation, ni suivi. Les données de l'app restent sur vos appareils et dans votre propre iCloud, partagées seulement avec les membres de la famille que vous invitez.</p>
+    </div>
+
+    <h2>Ce que fait l'app</h2>
+    <p>Tandécran aide une famille à suivre le temps d'écran sur une base volontaire : l'enfant démarre et arrête lui-même un minuteur, et les parents fixent le temps accordé pour chaque jour, suivent le minuteur et consultent des rapports.</p>
+
+    <h2>Données utilisées par l'app</h2>
+    <p>Pour fonctionner, l'app enregistre les informations que vous y saisissez :</p>
+    <ul>
+      <li>le nom de la famille et les prénoms des parents et des enfants, ainsi que l'avatar (emoji) et la couleur choisis ;</li>
+      <li>le temps accordé chaque jour (modèle hebdomadaire, exceptions, ajouts ou retraits de temps, avec une raison facultative) ;</li>
+      <li>les périodes d'utilisation du minuteur (heures de début et de fin) et le nom de l'appareil qui les a lancées ;</li>
+      <li>le mot de passe parent, qui n'est jamais conservé tel quel : seule une empreinte chiffrée (PBKDF2 avec sel) est enregistrée.</li>
+    </ul>
+    <p>L'app n'accède ni à vos contacts, ni à vos photos, ni à votre position, ni à l'activité des autres apps. Elle ne mesure pas automatiquement le temps d'écran : seules les périodes démarrées avec son minuteur sont enregistrées.</p>
+
+    <h2>Où sont conservées les données</h2>
+    <ul>
+      <li><strong>Sur vos appareils</strong>, dans le stockage local de l'app.</li>
+      <li><strong>Dans iCloud</strong>, si la synchronisation est activée : les données sont placées dans la base privée CloudKit du compte iCloud du parent administrateur, puis partagées par le partage iCloud avec les appareils que vous invitez (autre parent, enfants). Ce stockage est fourni et protégé par Apple, selon la <a href="https://www.apple.com/legal/privacy/">politique de confidentialité d'Apple</a>. Le développeur n'y a pas accès.</li>
+    </ul>
+    <p>Toute personne qui dispose du lien d'invitation peut rejoindre la famille : partagez-le uniquement avec vos proches.</p>
+
+    <h2>Notifications</h2>
+    <p>L'app envoie des notifications locales (temps bientôt écoulé, temps écoulé, dépassement). Les alertes destinées aux parents passent par le service de notifications d'iCloud d'Apple. Aucun service de notification tiers n'est utilisé.</p>
+
+    <h2>Partage avec des tiers</h2>
+    <p>Aucune donnée n'est vendue, louée ni transmise à des tiers. L'app ne contient aucune bibliothèque de publicité, d'analyse ou de suivi.</p>
+
+    <h2>Enfants</h2>
+    <p>Tandécran est destinée à être utilisée en famille, sous la responsabilité des parents. Comme le développeur ne collecte aucune donnée, aucune information personnelle d'enfant ne lui est transmise. Les parents contrôlent les informations saisies et peuvent les modifier ou les supprimer à tout moment.</p>
+
+    <h2>Conservation et suppression</h2>
+    <ul>
+      <li>Les données sont conservées tant que vous utilisez l'app.</li>
+      <li>Dans l'app, un parent peut supprimer un enfant, un parent invité, des ajustements ou des sessions ; ces suppressions sont synchronisées sur les appareils de la famille.</li>
+      <li>Réglages › « Retirer cet appareil de la famille » efface les données locales de l'appareil.</li>
+      <li>Supprimer l'app efface ses données locales. Les données iCloud peuvent être gérées depuis les réglages iCloud de votre appareil (gestion du stockage iCloud).</li>
+    </ul>
+
+    <h2>Vos droits</h2>
+    <p>Comme le développeur ne détient aucune donnée vous concernant, vous gardez le contrôle complet de vos informations depuis l'app et votre compte iCloud. Pour toute question, vous pouvez nous écrire.</p>
+
+    <h2>Modifications</h2>
+    <p>Si cette politique change, la nouvelle version sera publiée sur cette page avec une nouvelle date de mise à jour.</p>
+
+    <h2>Contact</h2>
+    <p>Pour toute question sur cette politique : <a href="https://github.com/tleveque23/tendecran/issues">ouvrez une demande sur la page GitHub du projet</a>.</p>
+
+    <footer>Tandécran · Thierry Leveque</footer>
+  </main>
+</body>
+</html>
