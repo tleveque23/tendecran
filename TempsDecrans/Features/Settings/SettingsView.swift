@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var publishError: String?
     @State private var schemaMessage: String?
     @State private var parentToRemove: ParentProfile?
+    @State private var showNotifications = false
 
     private var currentParent: ParentProfile? {
         parents.first { $0.recordName == session.parentID }
@@ -49,6 +50,10 @@ struct SettingsView: View {
                 }
             } message: {
                 Text("Ce parent choisira son mot de passe à sa première connexion au mode parent.")
+            }
+            // Présentée depuis le formulaire : une feuille attachée à une ligne de liste se referme seule
+            .sheet(isPresented: $showNotifications) {
+                NotificationDiagnosticsView()
             }
             .sheet(isPresented: $showChangePassword) {
                 if let currentParent {
@@ -247,6 +252,11 @@ struct SettingsView: View {
 
     private var deviceSection: some View {
         Section("Cet appareil") {
+            Button {
+                showNotifications = true
+            } label: {
+                Label("Notifications de cet appareil", systemImage: "bell.badge")
+            }
             Button {
                 withAnimation { session.signOut() }
             } label: {

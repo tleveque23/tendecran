@@ -122,7 +122,47 @@ final class NotificationService: NSObject {
     private func schedule(id: String, content: UNMutableNotificationContent, at date: Date) {
         let interval = max(1, date.timeIntervalSinceNow)
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { [weak self] error in
+            guard let error else { return }
+            Task { @MainActor in self?.lastError = "\(id) : \(error.localizedDescription)" }
+        }
+    }
+
+    // MARK: - Diagnostic
+
+    /// Dernière erreur de programmation, affichée dans le diagnostic
+    private(set) var lastError: String?
+
+    struct PendingItem: Identifiable {
+        let id: String
+        let title: String
+        let date: Date?
+    }
+
+    func settings() async -> UNNotificationSettings {
+        await center.notificationSettings()
+    }
+
+    /// Notifications programmées sur cet appareil, de la plus proche à la plus lointaine
+    func pendingItems() async -> [PendingItem] {
+        await center.pendingNotificationRequests()
+            .map { request in
+                PendingItem(
+                    id: request.identifier,
+                    title: request.content.title,
+                    date: (request.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate()
+                )
+            }
+            .sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+    }
+
+    /// Notification d'essai, pour vérifier que l'appareil les affiche bien
+    func sendTest(after seconds: TimeInterval = 5) {
+        let content = UNMutableNotificationContent()
+        content.title = "Notification d'essai"
+        content.body = "Les notifications de Tandécran fonctionnent sur cet appareil."
+        content.sound = .default
+        schedule(id: "test-\(UUID().uuidString)", content: content, at: .now.addingTimeInterval(seconds))
     }
 }
 

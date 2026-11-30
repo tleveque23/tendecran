@@ -10,6 +10,7 @@ struct ChildHomeView: View {
     @AppStorage(ChildAppearance.storageKey) private var appearance = ChildAppearance.system
     @State private var showParentLogin = false
     @State private var editingProfile: ChildProfile?
+    @State private var showNotifications = false
 
     private var selectedChild: ChildProfile? {
         if children.count == 1 { return children.first }
@@ -52,6 +53,9 @@ struct ChildHomeView: View {
                                 editingProfile = child
                             }
                         }
+                        Button("Notifications de cet appareil", systemImage: "bell.badge") {
+                            showNotifications = true
+                        }
                         Picker(selection: $appearance) {
                             ForEach(ChildAppearance.allCases) { option in
                                 Label(option.title, systemImage: option.systemImage)
@@ -79,6 +83,9 @@ struct ChildHomeView: View {
         }
         .sheet(item: $editingProfile) { child in
             ChildProfileEditor(child: child)
+        }
+        .sheet(isPresented: $showNotifications) {
+            NotificationDiagnosticsView()
         }
         // Réglage propre à l'appareil, appliqué seulement en mode enfant
         .preferredColorScheme(appearance.colorScheme)
