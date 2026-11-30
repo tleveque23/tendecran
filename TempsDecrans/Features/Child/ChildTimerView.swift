@@ -28,6 +28,7 @@ struct ChildTimerView: View {
             content(now: context.date)
         }
         .softBackground(child.color.color)
+        .periodicSync()
         .navigationTitle(child.name)
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -119,7 +120,7 @@ struct ChildTimerView: View {
                 }
             }
         } label: {
-            Label(isRunning ? "Arrêter" : "Démarrer", systemImage: isRunning ? "stop.fill" : "play.fill")
+            Label(isRunning ? "Pause" : "Démarrer", systemImage: isRunning ? "pause.fill" : "play.fill")
                 .font(.title3.weight(.semibold))
                 .frame(maxWidth: 280)
                 .contentTransition(.symbolEffect(.replace))

@@ -111,9 +111,6 @@
     "Arrêté" : {
 
     },
-    "Arrêter" : {
-
-    },
     "Arrêter le minuteur" : {
 
     },
@@ -198,6 +195,9 @@
     "Démarrer" : {
 
     },
+    "Démarrer le minuteur" : {
+
+    },
     "Dépassement" : {
 
     },
@@ -277,6 +277,9 @@
 
     },
     "Les mots de passe ne correspondent pas." : {
+
+    },
+    "Mettre en pause" : {
 
     },
     "Minuteur arrêté" : {
@@ -385,6 +388,9 @@
     "Pas encore de données" : {
 
     },
+    "Pause" : {
+
+    },
     "Période" : {
 
     },
@@ -439,6 +445,9 @@
     "Rejoindre une famille" : {
 
     },
+    "Reprendre le minuteur" : {
+
+    },
     "Restant" : {
 
     },
@@ -461,6 +470,9 @@
 
     },
     "Retour" : {
+
+    },
+    "Revenir au mois en cours" : {
 
     },
     "Se connecter" : {

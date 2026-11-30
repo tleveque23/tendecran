@@ -3,7 +3,7 @@ import WidgetKit
 import SwiftUI
 
 /// Doit rester identique à la définition dans l'app (Services/LiveActivityService.swift)
-nonisolated struct ScreenTimeActivityAttributes: ActivityAttributes {
+nonisolated struct ScreenTimeActivityAttributes: ActivityAttributes, Hashable {
     struct ContentState: Codable, Hashable {
         /// Heure à laquelle le temps accordé est écoulé
         var expectedEnd: Date

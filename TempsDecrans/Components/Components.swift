@@ -223,7 +223,32 @@ struct SyncStatusLabel: View {
     }
 }
 
+/// Récupère régulièrement les changements iCloud tant que l'écran est affiché et l'app au premier plan.
+/// Les notifications push de CloudKit ne sont pas garanties (Mac, réseau, mode économie) :
+/// sans ce filet, un minuteur relancé sur un autre appareil pouvait rester « arrêté » à l'écran.
+private struct PeriodicSync: ViewModifier {
+    @Environment(SyncService.self) private var sync
+    @Environment(\.scenePhase) private var scenePhase
+
+    let interval: Duration
+
+    func body(content: Content) -> some View {
+        content.task(id: scenePhase) {
+            guard scenePhase == .active, sync.isEnabled else { return }
+            while !Task.isCancelled {
+                await sync.syncNow()
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+}
+
 extension View {
+    /// Synchro iCloud à l'affichage puis à intervalle régulier
+    func periodicSync(every interval: Duration = .seconds(15)) -> some View {
+        modifier(PeriodicSync(interval: interval))
+    }
+
     /// Fond doux teinté pour les écrans principaux
     func softBackground(_ color: Color) -> some View {
         background {

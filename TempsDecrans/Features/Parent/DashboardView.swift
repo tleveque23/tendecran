@@ -32,7 +32,7 @@ struct DashboardView: View {
                     .padding(.top, 80)
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16)], spacing: 16) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 20)], spacing: 16) {
                             ForEach(children) { child in
                                 NavigationLink(value: child) {
                                     ChildStatusCard(
@@ -60,6 +60,7 @@ struct DashboardView: View {
             .refreshable {
                 await sync.syncNow()
             }
+            .periodicSync()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -87,23 +88,25 @@ struct ChildStatusCard: View {
         let isWarning = status.isRunning && status.isWarning(at: now)
         let tint = TimerPalette.tint(for: child.color, isWarning: isWarning, isOverrun: isOverrun)
 
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                AvatarView(emoji: child.emoji, color: child.color.color, size: 48)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                AvatarView(emoji: child.emoji, color: child.color.color, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(child.name)
-                        .font(.title3.weight(.semibold))
+                        .font(.title2.weight(.semibold))
+                        .lineLimit(1)
                     if let since = snapshot.runningSession(for: child.recordName)?.start {
                         Text("Minuteur lancé à \(since, format: .dateTime.hour().minute())")
-                            .font(.caption)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(.secondary)
                     } else {
                         Text("Minuteur arrêté")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 RunningBadge(isRunning: status.isRunning, isOverrun: isOverrun)
             }
 
@@ -112,7 +115,7 @@ struct ChildStatusCard: View {
                     .font(.subheadline)
                     .foregroundStyle(isOverrun || isWarning ? tint : .secondary)
                 Text((isOverrun ? "+" : "") + TimeFormat.clock(remaining))
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
+                    .font(.system(size: 56, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(isOverrun || isWarning ? tint : .primary)
                     .contentTransition(.numericText(countsDown: !isOverrun))
@@ -120,32 +123,25 @@ struct ChildStatusCard: View {
 
             ProgressView(value: min(status.progress(at: now), 1))
                 .tint(tint)
+                .scaleEffect(y: 1.6)
 
             HStack {
                 Text("Accordé \(TimeFormat.duration(status.allowance))")
                 Spacer()
                 Text("Utilisé \(TimeFormat.duration(status.used(at: now)))")
             }
-            .font(.footnote)
+            .font(.subheadline)
             .foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
-                quickButton(-15)
-                quickButton(15)
-                quickButton(30)
-                quickButton(60)
-                Spacer()
-                if status.isRunning {
-                    // Texte complet si la place le permet, sinon icône seule
-                    ViewThatFits(in: .horizontal) {
-                        stopButton.labelStyle(.titleAndIcon)
-                        stopButton.labelStyle(.iconOnly)
-                    }
+                ForEach([-30, -15, 15, 30, 60], id: \.self) { minutes in
+                    quickButton(minutes)
                 }
             }
-            .controlSize(.small)
+
+            timerButton(isRunning: status.isRunning, hasUsage: status.used(at: now) > 0)
         }
-        .padding(20)
+        .padding(24)
         .background(.background.secondary, in: .rect(cornerRadius: 26))
         .overlay {
             RoundedRectangle(cornerRadius: 26)
@@ -154,16 +150,29 @@ struct ChildStatusCard: View {
         .contentShape(.rect(cornerRadius: 26))
     }
 
-    private var stopButton: some View {
+    /// Pause ou reprise du minuteur à distance (l'appareil de l'enfant suit après la synchro)
+    private func timerButton(isRunning: Bool, hasUsage: Bool) -> some View {
         Button {
-            store.stop(child: child)
+            withAnimation(.smooth) {
+                if isRunning {
+                    store.stop(child: child)
+                } else {
+                    store.start(child: child)
+                }
+            }
         } label: {
-            Label("Arrêter", systemImage: "stop.fill")
-                .lineLimit(1)
+            Label(
+                isRunning ? "Mettre en pause" : (hasUsage ? "Reprendre le minuteur" : "Démarrer le minuteur"),
+                systemImage: isRunning ? "pause.fill" : "play.fill"
+            )
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.glassProminent)
-        .tint(.orange)
-        .accessibilityLabel("Arrêter le minuteur")
+        .controlSize(.large)
+        .tint(isRunning ? .orange : child.color.color)
+        .sensoryFeedback(.impact, trigger: isRunning)
     }
 
     private func quickButton(_ minutes: Int) -> some View {
@@ -171,9 +180,15 @@ struct ChildStatusCard: View {
             store.addAdjustment(child: child, day: .today(), minutes: minutes, reason: "Ajustement rapide")
         } label: {
             Text(minutes == 60 ? "+1 h" : (minutes > 0 ? "+\(minutes)" : "−\(abs(minutes))"))
+                .font(.body.weight(.semibold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.capsule)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityLabel(Text(minutes == 60 ? "Ajouter une heure" : (minutes > 0 ? "Ajouter \(minutes) minutes" : "Retirer \(abs(minutes)) minutes")))
     }
 }

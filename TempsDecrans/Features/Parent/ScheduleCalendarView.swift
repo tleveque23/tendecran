@@ -42,6 +42,16 @@ struct ScheduleCalendarView: View {
             }
             .navigationTitle("Calendrier")
             .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button {
+                        goToToday()
+                    } label: {
+                        Label("Aujourd'hui", systemImage: "calendar.badge.clock")
+                            .labelStyle(.titleOnly)
+                    }
+                    .disabled(child == nil || isShowingCurrentMonth)
+                    .accessibilityHint("Revenir au mois en cours")
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         editingTemplate = true
@@ -144,6 +154,16 @@ struct ScheduleCalendarView: View {
         .font(.caption)
         .labelStyle(.titleAndIcon)
         .padding(.top, 4)
+    }
+
+    private var isShowingCurrentMonth: Bool {
+        calendar.isDate(month, equalTo: .now, toGranularity: .month)
+    }
+
+    private func goToToday() {
+        withAnimation(.smooth) {
+            month = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
+        }
     }
 
     private func shiftMonth(_ value: Int) {

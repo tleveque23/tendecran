@@ -122,17 +122,21 @@ final class FamilyStore {
 
     func start(child: ChildProfile, now: Date = .now) {
         guard runningSession(for: child.recordName) == nil else { return }
+        // Reprise à distance par un parent : la session est rattachée à l'appareil de l'enfant,
+        // qui programmera lui-même ses alertes après la synchro
+        let isRemote = self.session.isActive
+        let device = isRemote ? lastDevice(for: child.recordName) : (id: DeviceIdentity.id, name: DeviceIdentity.name)
         let session = ScreenSession(
             childID: child.recordName,
             start: now,
-            deviceID: DeviceIdentity.id,
-            deviceName: DeviceIdentity.name
+            deviceID: device.id,
+            deviceName: device.name
         )
         context.insert(session)
         touch(session)
 
         let status = status(for: child, on: .today(now: now))
-        if let end = status.expectedEnd {
+        if isOwn(session), let end = status.expectedEnd {
             notifications.scheduleChildEnd(sessionID: session.recordName, childName: child.name, at: end, warnNowIfLate: true)
             LiveActivityService.shared.start(
                 childName: child.name,
@@ -149,13 +153,32 @@ final class FamilyStore {
         session.end = now
         touch(session)
         notifications.cancelChildEnd(sessionID: session.recordName)
-        LiveActivityService.shared.endAll()
+        if isOwn(session) {
+            LiveActivityService.shared.endAll()
+        }
         Task { await refreshAlerts() }
+    }
+
+    /// Une session appartient à cet appareil s'il l'a lancée, ou si elle a été lancée à distance
+    /// sans appareil connu et que cet appareil est en mode enfant
+    func isOwn(_ session: ScreenSession) -> Bool {
+        session.deviceID == DeviceIdentity.id || (session.deviceID.isEmpty && !self.session.isActive)
+    }
+
+    /// Appareil de la dernière session lancée par l'enfant lui-même
+    private func lastDevice(for childID: String) -> (id: String, name: String) {
+        var descriptor = FetchDescriptor<ScreenSession>(
+            predicate: #Predicate { $0.childID == childID && $0.deviceID != "" },
+            sortBy: [SortDescriptor(\.start, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        guard let last = try? context.fetch(descriptor).first else { return ("", "À distance") }
+        return (last.deviceID, last.deviceName)
     }
 
     /// Enregistre le dépassement (une seule fois par session) pour avertir les parents
     func recordOverrunIfNeeded(child: ChildProfile, now: Date = .now) {
-        guard let session = runningSession(for: child.recordName), session.deviceID == DeviceIdentity.id else { return }
+        guard let session = runningSession(for: child.recordName), isOwn(session) else { return }
         let today = DayKey.today(now: now)
         guard status(for: child, on: today).isOverrun(at: now) else { return }
         let name = OverrunEvent.recordName(sessionID: session.recordName)
@@ -257,17 +280,33 @@ final class FamilyStore {
         var childAlerts: [String: (name: String, end: Date)] = [:]
         var parentAlerts: [String: (name: String, end: Date)] = [:]
         let today = DayKey.today()
+        var ownActivity: (child: ChildProfile, end: Date, allowance: TimeInterval)?
         for child in children {
-            guard let running = runningSession(for: child.recordName),
-                  let end = status(for: child, on: today).expectedEnd else { continue }
-            if running.deviceID == DeviceIdentity.id {
+            guard let running = runningSession(for: child.recordName) else { continue }
+            let status = status(for: child, on: today)
+            guard let end = status.expectedEnd else { continue }
+            if isOwn(running) {
                 childAlerts[running.recordName] = (child.name, end)
+                ownActivity = (child, end, status.allowance)
             }
             if session.isActive {
                 parentAlerts[running.recordName] = (child.name, end)
             }
         }
         await notifications.reconcile(childAlerts: childAlerts, parentAlerts: parentAlerts)
+
+        // Le minuteur a pu être mis en pause ou repris à distance : la Live Activity suit
+        if let ownActivity {
+            LiveActivityService.shared.start(
+                childName: ownActivity.child.name,
+                emoji: ownActivity.child.emoji,
+                colorName: ownActivity.child.colorName,
+                expectedEnd: ownActivity.end,
+                allowanceMinutes: Int(ownActivity.allowance / 60)
+            )
+        } else {
+            LiveActivityService.shared.endAll()
+        }
     }
 
     // MARK: - Réinitialisation

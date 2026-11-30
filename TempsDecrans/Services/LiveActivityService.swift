@@ -3,7 +3,7 @@ import Foundation
 import ActivityKit
 
 /// Doit rester identique à la définition de l'extension TempsDecransWidgets
-nonisolated struct ScreenTimeActivityAttributes: ActivityAttributes {
+nonisolated struct ScreenTimeActivityAttributes: ActivityAttributes, Hashable {
     struct ContentState: Codable, Hashable {
         /// Heure à laquelle le temps accordé est écoulé
         var expectedEnd: Date
@@ -23,12 +23,28 @@ final class LiveActivityService {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = ScreenTimeActivityAttributes(childName: childName, emoji: emoji, colorName: colorName)
         let state = ScreenTimeActivityAttributes.ContentState(expectedEnd: expectedEnd, allowanceMinutes: allowanceMinutes)
+        // Déjà affichée : on met seulement à jour l'heure de fin
+        if let existing = Activity<ScreenTimeActivityAttributes>.activities.first(where: { $0.attributes == attributes && $0.activityState == .active }) {
+            let id = existing.id
+            let needsUpdate = existing.content.state != state
+            Task {
+                if needsUpdate { await Self.update(id: id, state: state) }
+                await Self.endActivities(except: id)
+            }
+            return
+        }
         let newID = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil)).id
         Task { await Self.endActivities(except: newID) }
     }
 
     func endAll() {
         Task { await Self.endActivities(except: nil) }
+    }
+
+    nonisolated private static func update(id: String, state: ScreenTimeActivityAttributes.ContentState) async {
+        for activity in Activity<ScreenTimeActivityAttributes>.activities where activity.id == id {
+            await activity.update(.init(state: state, staleDate: nil))
+        }
     }
 
     nonisolated private static func endActivities(except id: String?) async {
