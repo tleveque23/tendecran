@@ -37,7 +37,9 @@ struct DayDetailView: View {
     let child: ChildProfile
     let day: DayKey
 
-    @Query private var sessions: [ScreenSession]
+    /// Sessions candidates ; le filtre sur la fin se fait en mémoire (voir `daySessions`)
+    @Query private var candidateSessions: [ScreenSession]
+    private let dayStart: Date
     @Query private var adjustments: [TimeAdjustment]
     @Query private var overrides: [DayOverride]
 
@@ -53,12 +55,21 @@ struct DayDetailView: View {
         let interval = day.interval()
         let start = interval.start
         let end = interval.end
-        _sessions = Query(
-            filter: #Predicate<ScreenSession> { $0.childID == childID && $0.start < end && ($0.end == nil || $0.end! > start) },
+        dayStart = start
+        // Pas de `$0.end!` dans le prédicat : SwiftData le traduit mal sur certains appareils
+        _candidateSessions = Query(
+            filter: #Predicate<ScreenSession> { $0.childID == childID && $0.start < end },
             sort: \ScreenSession.start
         )
         _adjustments = Query(filter: #Predicate<TimeAdjustment> { $0.childID == childID && $0.day == dayValue }, sort: \TimeAdjustment.createdAt)
         _overrides = Query(filter: #Predicate<DayOverride> { $0.childID == childID && $0.day == dayValue })
+    }
+
+    /// Sessions de la journée : en cours, ou terminées après son début
+    private var sessions: [ScreenSession] {
+        candidateSessions.filter { session in
+            session.end.map { $0 > dayStart } ?? true
+        }
     }
 
     private var isToday: Bool { day == .today() }

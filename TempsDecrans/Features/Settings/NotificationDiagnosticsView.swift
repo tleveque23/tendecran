@@ -102,6 +102,9 @@ struct NotificationDiagnosticsView: View {
                 Text("En cours depuis \(running.start, format: .dateTime.hour().minute()) sur « \(running.deviceName) »")
                 if let end = status.expectedEnd {
                     Text("Fin prévue à \(end, format: .dateTime.hour().minute())")
+                } else {
+                    Text("Fin prévue inconnue : aucun rappel ne peut être programmé")
+                        .foregroundStyle(.red)
                 }
                 Label(
                     own ? "Rappels gérés par cet appareil" : "Rappels gérés par un autre appareil",

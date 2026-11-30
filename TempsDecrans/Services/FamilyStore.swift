@@ -257,9 +257,7 @@ final class FamilyStore {
         let adjustments = (try? context.fetch(FetchDescriptor<TimeAdjustment>(
             predicate: #Predicate { $0.childID == childID && $0.day == dayValue }
         ))) ?? []
-        let sessions = (try? context.fetch(FetchDescriptor<ScreenSession>(
-            predicate: #Predicate { $0.childID == childID && $0.start < dayEnd && ($0.end == nil || $0.end! > dayStart) }
-        ))) ?? []
+        let sessions = sessions(for: childID, from: dayStart, to: dayEnd)
         return AllowanceCalculator.status(
             day: day,
             weekly: child.weeklyMinutes,
@@ -267,6 +265,25 @@ final class FamilyStore {
             adjustments: adjustments.map(\.minutes),
             sessions: sessions.map(\.interval)
         )
+    }
+
+    /// Sessions qui touchent la période : celles en cours et celles commencées récemment.
+    /// Volontairement sans `$0.end!` dans le prédicat : sur iPad, SwiftData ne renvoyait alors
+    /// aucune session, et ni la fin prévue ni les rappels n'étaient calculés.
+    func sessions(for childID: String, from start: Date, to end: Date) -> [ScreenSession] {
+        let open = (try? context.fetch(FetchDescriptor<ScreenSession>(
+            predicate: #Predicate { $0.childID == childID && $0.end == nil }
+        ))) ?? []
+        // Une session terminée dans la période a commencé au plus tôt la veille
+        let earliest = start.addingTimeInterval(-86_400)
+        let recent = (try? context.fetch(FetchDescriptor<ScreenSession>(
+            predicate: #Predicate { $0.childID == childID && $0.start >= earliest && $0.start < end }
+        ))) ?? []
+        var seen = Set<String>()
+        return (open + recent).filter { session in
+            guard seen.insert(session.recordName).inserted, session.start < end else { return false }
+            return session.end.map { $0 > start } ?? true
+        }
     }
 
     // MARK: - Alertes
