@@ -2,9 +2,13 @@ import SwiftUI
 
 struct OnboardingView: View {
     @Environment(FamilyStore.self) private var store
+    @Environment(SyncService.self) private var sync
 
     @State private var showCreate = false
     @State private var showJoin = false
+    @State private var isChecking = false
+    @State private var existingFamilyFound = false
+    @State private var restoreError: String?
 
     var body: some View {
         VStack(spacing: 28) {
@@ -31,12 +35,19 @@ struct OnboardingView: View {
 
             VStack(spacing: 12) {
                 Button {
-                    showCreate = true
+                    checkThenCreate()
                 } label: {
-                    Label("Créer une famille", systemImage: "person.2.badge.plus")
-                        .frame(maxWidth: .infinity)
+                    Group {
+                        if isChecking {
+                            ProgressView()
+                        } else {
+                            Label("Créer une famille", systemImage: "person.2.badge.plus")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
+                .disabled(isChecking)
 
                 Button {
                     showJoin = true
@@ -72,6 +83,44 @@ struct OnboardingView: View {
         }
         .sheet(isPresented: $showJoin) {
             JoinFamilyView()
+        }
+        .alert("Une famille existe déjà", isPresented: $existingFamilyFound) {
+            Button("Récupérer ma famille") { restore() }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Ce compte iCloud a déjà une famille Tandécran, créée sur un autre appareil. Récupérez-la plutôt que d'en créer une nouvelle : vous vous connecterez ensuite au mode parent avec votre mot de passe habituel.")
+        }
+        .alert("Récupération impossible", isPresented: Binding(get: { restoreError != nil }, set: { if !$0 { restoreError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(restoreError ?? "")
+        }
+    }
+
+    /// Une famille déjà présente sur ce compte iCloud se récupère, elle ne se recrée pas
+    private func checkThenCreate() {
+        isChecking = true
+        Task {
+            let exists = await sync.familyExistsInICloud()
+            isChecking = false
+            if exists {
+                existingFamilyFound = true
+            } else {
+                showCreate = true
+            }
+        }
+    }
+
+    private func restore() {
+        isChecking = true
+        Task {
+            do {
+                try await sync.restoreOwnedFamily()
+            } catch {
+                sync.resetLocalState()
+                restoreError = error.localizedDescription
+            }
+            isChecking = false
         }
     }
 }

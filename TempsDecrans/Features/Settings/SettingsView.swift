@@ -19,6 +19,7 @@ struct SettingsView: View {
     @State private var isPublishing = false
     @State private var publishError: String?
     @State private var schemaMessage: String?
+    @State private var parentToRemove: ParentProfile?
 
     private var currentParent: ParentProfile? {
         parents.first { $0.recordName == session.parentID }
@@ -118,9 +119,16 @@ struct SettingsView: View {
                     }
                 }
                 .swipeActions {
-                    if !parent.isOwner && parent.recordName != session.parentID {
-                        Button("Supprimer", systemImage: "trash", role: .destructive) {
-                            store.deleteParent(parent)
+                    if canRemove(parent) {
+                        Button("Retirer", systemImage: "trash", role: .destructive) {
+                            parentToRemove = parent
+                        }
+                    }
+                }
+                .contextMenu {
+                    if canRemove(parent) {
+                        Button("Retirer de la famille", systemImage: "trash", role: .destructive) {
+                            parentToRemove = parent
                         }
                     }
                 }
@@ -137,7 +145,28 @@ struct SettingsView: View {
             }
         } header: {
             Text("Parents")
+        } footer: {
+            if parents.count > 1 && currentParent?.isOwner == true {
+                Text("Pour retirer un parent, balayez sa ligne vers la gauche ou faites un clic droit.")
+            }
         }
+        .confirmationDialog(
+            "Retirer \(parentToRemove?.name ?? "") de la famille ?",
+            isPresented: Binding(get: { parentToRemove != nil }, set: { if !$0 { parentToRemove = nil } }),
+            titleVisibility: .visible,
+            presenting: parentToRemove
+        ) { parent in
+            Button("Retirer", role: .destructive) {
+                store.deleteParent(parent)
+            }
+        } message: { _ in
+            Text("Ce parent ne pourra plus se connecter au mode parent. Les ajustements qu'il a faits sont conservés.")
+        }
+    }
+
+    /// Seul un administrateur principal retire un parent, et jamais lui-même
+    private func canRemove(_ parent: ParentProfile) -> Bool {
+        currentParent?.isOwner == true && parent.recordName != session.parentID
     }
 
     private var iCloudSection: some View {

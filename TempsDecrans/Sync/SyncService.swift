@@ -95,10 +95,50 @@ final class SyncService {
 
     // MARK: - Création et partage
 
+    /// Une famille existe déjà sur ce compte iCloud (créée sur un autre appareil ou avant une réinstallation)
+    struct FamilyAlreadyExists: LocalizedError {
+        var errorDescription: String? {
+            "Une famille existe déjà sur ce compte iCloud. Retirez cet appareil de la famille, puis choisissez « Récupérer ma famille » à l'accueil."
+        }
+    }
+
+    /// Vrai si la zone familiale existe déjà dans la base privée de ce compte iCloud.
+    /// Faux si elle n'existe pas ou si iCloud ne répond pas (on ne bloque pas la création hors ligne).
+    func familyExistsInICloud() async -> Bool {
+        let zoneID = CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName)
+        do {
+            _ = try await container.privateCloudDatabase.recordZone(for: zoneID)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Reprend la famille déjà présente dans l'iCloud de ce compte : rien n'est créé, tout est récupéré
+    func restoreOwnedFamily() async throws {
+        status = .syncing
+        defaults.set(CKCurrentUserDefaultName, forKey: Keys.zoneOwner)
+        setRole(.owner)
+        start()
+        do {
+            try await engine?.fetchChanges()
+            await refreshShareURL()
+            status = .idle
+        } catch {
+            status = .failed(error.localizedDescription)
+            throw error
+        }
+    }
+
     /// Crée la zone familiale et son partage dans la base privée du parent administrateur
     func createFamilyZone(named name: String) async throws {
         let zoneID = CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName)
         let database = container.privateCloudDatabase
+        // Ne jamais mélanger une nouvelle famille locale avec celle déjà présente sur iCloud :
+        // c'est ce qui créait un deuxième administrateur principal
+        if await familyExistsInICloud() {
+            throw FamilyAlreadyExists()
+        }
         status = .syncing
         do {
             _ = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])

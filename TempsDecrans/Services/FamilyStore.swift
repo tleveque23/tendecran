@@ -81,8 +81,9 @@ final class FamilyStore {
         return PasswordHasher.verify(password, hash: hash, salt: salt)
     }
 
+    /// Retire un parent de la famille (jamais soi-même : il faut garder un accès au mode parent)
     func deleteParent(_ parent: ParentProfile) {
-        guard !parent.isOwner else { return }
+        guard parent.recordName != session.parentID else { return }
         delete(parent)
     }
 
