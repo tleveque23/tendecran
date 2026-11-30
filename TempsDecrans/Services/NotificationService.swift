@@ -1,79 +1,122 @@
 import Foundation
 import UserNotifications
 
-/// Notifications locales : avertissement 5 min avant la fin et fin du temps pour l'enfant, alerte de dépassement pour les parents
+/// Notifications locales : rappels avant la fin et fin du temps pour l'enfant, alerte de dépassement pour les parents
 final class NotificationService: NSObject {
     static let shared = NotificationService()
 
+    /// Session de minuteur à surveiller sur l'appareil de l'enfant
+    struct ChildAlert {
+        let name: String
+        let end: Date
+        /// Minutes avant la fin choisies par le parent
+        let reminders: [Int]
+    }
+
     private let center = UNUserNotificationCenter.current()
+    private let defaults = UserDefaults.standard
     private static let childPrefix = "child-end-"
     private static let warningPrefix = "child-warn-"
     private static let parentPrefix = "parent-overrun-"
+    /// Heure d'envoi de chaque rappel programmé ou envoyé (identifiant → date)
+    private static let reminderLogKey = "notifications.reminderLog"
 
     func requestAuthorization() async {
         _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
     }
 
-    /// Alertes à l'enfant : 5 minutes avant la fin, puis quand son temps est écoulé.
-    /// Notifications locales programmées : elles arrivent même si l'app est en arrière-plan ou fermée.
-    /// - Parameter warnNowIfLate: envoie tout de suite l'avertissement s'il reste déjà moins de 5 minutes
-    func scheduleChildEnd(sessionID: String, childName: String, at date: Date, warnNowIfLate: Bool = false) {
-        let warningDate = date.addingTimeInterval(-DayStatus.warningThreshold)
-        if warningDate > .now || (warnNowIfLate && date > .now) {
-            let warning = UNMutableNotificationContent()
-            let minutes = max(1, Int((min(DayStatus.warningThreshold, date.timeIntervalSinceNow) / 60).rounded()))
-            warning.title = "Plus que \(minutes) minute\(minutes > 1 ? "s" : "")"
-            warning.body = "\(childName), ton temps d'écran se termine à \(date.formatted(date: .omitted, time: .shortened)). Prépare-toi à arrêter."
-            warning.sound = .default
-            warning.interruptionLevel = .timeSensitive
-            schedule(id: Self.warningPrefix + sessionID, content: warning, at: max(warningDate, .now))
+    private static func reminderID(sessionID: String, minutes: Int) -> String {
+        "\(warningPrefix)\(sessionID)-\(minutes)"
+    }
+
+    /// Retire toutes les alertes d'une session arrêtée sur cet appareil
+    func cancelChildAlerts(sessionID: String) async {
+        let ids = await center.pendingNotificationRequests().map(\.identifier).filter {
+            $0 == Self.childPrefix + sessionID || $0.hasPrefix(Self.warningPrefix + sessionID)
         }
-
-        let content = UNMutableNotificationContent()
-        content.title = "Temps d'écran terminé"
-        content.body = "\(childName), ton temps d'écran pour aujourd'hui est écoulé. Pense à arrêter ton minuteur."
-        content.sound = .default
-        content.interruptionLevel = .timeSensitive
-        schedule(id: Self.childPrefix + sessionID, content: content, at: date)
+        center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 
-    func cancelChildEnd(sessionID: String) {
-        center.removePendingNotificationRequests(withIdentifiers: [Self.childPrefix + sessionID, Self.warningPrefix + sessionID])
-        center.removeDeliveredNotifications(withIdentifiers: [Self.warningPrefix + sessionID])
-    }
-
-    /// Recalcule les alertes de dépassement attendues sur cet appareil.
+    /// Recalcule les notifications attendues sur cet appareil.
+    /// Appelé au démarrage ou à l'arrêt du minuteur et après chaque synchro : l'heure de fin
+    /// ou la liste des rappels a pu changer sur un autre appareil.
     /// - Parameters:
-    ///   - childAlerts: sessions démarrées sur cet appareil (session → (nom, fin prévue))
+    ///   - childAlerts: sessions de l'enfant de cet appareil (session → alerte)
     ///   - parentAlerts: sessions en cours à surveiller si un parent est connecté
-    func reconcile(childAlerts: [String: (name: String, end: Date)], parentAlerts: [String: (name: String, end: Date)]) async {
-        let pending = await center.pendingNotificationRequests()
-        let pendingIDs = Set(pending.map(\.identifier))
+    func reconcile(childAlerts: [String: ChildAlert], parentAlerts: [String: (name: String, end: Date)]) async {
+        let now = Date.now
+        var log = (defaults.dictionary(forKey: Self.reminderLogKey) as? [String: Date]) ?? [:]
+        var wanted = Set<String>()
 
-        let wantedChild = Set(childAlerts.keys.flatMap { [Self.childPrefix + $0, Self.warningPrefix + $0] })
-        let wantedParent = Set(parentAlerts.keys.map { Self.parentPrefix + $0 })
-        let obsolete = pendingIDs.filter {
-            (($0.hasPrefix(Self.childPrefix) || $0.hasPrefix(Self.warningPrefix)) && !wantedChild.contains($0))
-                || ($0.hasPrefix(Self.parentPrefix) && !wantedParent.contains($0))
-        }
-        center.removePendingNotificationRequests(withIdentifiers: Array(obsolete))
+        for (sessionID, alert) in childAlerts where alert.end > now {
+            let recorded = Dictionary(uniqueKeysWithValues: alert.reminders.compactMap { minutes in
+                log[Self.reminderID(sessionID: sessionID, minutes: minutes)].map { (minutes, $0) }
+            })
+            let plan = ReminderPlanner.plan(end: alert.end, reminders: alert.reminders, now: now, recorded: recorded)
+            // Un rappel déjà parti (ou sur le point de partir) ne doit pas être retiré ci-dessous
+            for minutes in recorded.keys {
+                wanted.insert(Self.reminderID(sessionID: sessionID, minutes: minutes))
+            }
 
-        // Un parent a pu retirer du temps : si on est déjà dans les 5 dernières minutes,
-        // l'avertissement part tout de suite, une seule fois
-        let deliveredIDs = Set(await center.deliveredNotifications().map(\.request.identifier))
-        for (sessionID, alert) in childAlerts where alert.end > .now {
-            let warningID = Self.warningPrefix + sessionID
-            let alreadyWarned = deliveredIDs.contains(warningID) || pendingIDs.contains(warningID)
-            scheduleChildEnd(sessionID: sessionID, childName: alert.name, at: alert.end, warnNowIfLate: !alreadyWarned)
+            for (minutes, date) in plan.scheduled {
+                let id = Self.reminderID(sessionID: sessionID, minutes: minutes)
+                wanted.insert(id)
+                log[id] = date
+                schedule(id: id, content: reminderContent(name: alert.name, minutes: minutes, end: alert.end), at: date)
+            }
+            if let minutes = plan.sendNow {
+                let id = Self.reminderID(sessionID: sessionID, minutes: minutes)
+                wanted.insert(id)
+                log[id] = now
+                let remaining = max(1, Int((alert.end.timeIntervalSince(now) / 60).rounded()))
+                schedule(id: id, content: reminderContent(name: alert.name, minutes: remaining, end: alert.end), at: now)
+            }
+            for minutes in plan.skipped {
+                log[Self.reminderID(sessionID: sessionID, minutes: minutes)] = now
+            }
+
+            let endID = Self.childPrefix + sessionID
+            wanted.insert(endID)
+            let content = UNMutableNotificationContent()
+            content.title = "Temps d'écran terminé"
+            content.body = "\(alert.name), ton temps d'écran pour aujourd'hui est écoulé. Pense à arrêter ton minuteur."
+            content.sound = .default
+            content.interruptionLevel = .timeSensitive
+            schedule(id: endID, content: content, at: alert.end)
         }
-        for (sessionID, alert) in parentAlerts where alert.end > .now {
+
+        for (sessionID, alert) in parentAlerts where alert.end > now {
+            let id = Self.parentPrefix + sessionID
+            wanted.insert(id)
             let content = UNMutableNotificationContent()
             content.title = "Temps d'écran dépassé"
             content.body = "\(alert.name) a atteint sa limite d'aujourd'hui et le minuteur tourne encore."
             content.sound = .default
             content.interruptionLevel = .timeSensitive
-            schedule(id: Self.parentPrefix + sessionID, content: content, at: alert.end)
+            schedule(id: id, content: content, at: alert.end)
         }
+
+        // Alertes devenues inutiles : minuteur arrêté, rappel retiré, fin repoussée…
+        let ownPrefixes = [Self.childPrefix, Self.warningPrefix, Self.parentPrefix]
+        let obsolete = await center.pendingNotificationRequests().map(\.identifier).filter { id in
+            ownPrefixes.contains { id.hasPrefix($0) } && !wanted.contains(id)
+        }
+        center.removePendingNotificationRequests(withIdentifiers: obsolete)
+
+        // On ne garde l'historique que des sessions encore en cours
+        log = log.filter { key, _ in childAlerts.keys.contains { key.hasPrefix(Self.warningPrefix + $0 + "-") } }
+        defaults.set(log, forKey: Self.reminderLogKey)
+    }
+
+    private func reminderContent(name: String, minutes: Int, end: Date) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = minutes >= 60 && minutes % 60 == 0
+            ? "Plus que \(minutes / 60) heure\(minutes >= 120 ? "s" : "")"
+            : "Plus que \(minutes) minute\(minutes > 1 ? "s" : "")"
+        content.body = "\(name), ton temps d'écran se termine à \(end.formatted(date: .omitted, time: .shortened))."
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        return content
     }
 
     private func schedule(id: String, content: UNMutableNotificationContent, at date: Date) {

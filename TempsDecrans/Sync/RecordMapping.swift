@@ -34,6 +34,7 @@ nonisolated enum Field {
     static let weeklyMinutes = "weeklyMinutes"
     static let sortOrder = "sortOrder"
     static let photo = "photo"
+    static let reminderMinutes = "reminderMinutes"
     static let childID = "childID"
     static let childName = "childName"
     static let sessionID = "sessionID"
@@ -111,12 +112,21 @@ nonisolated extension ChildProfile: RecordConvertible {
         record[Field.weeklyMinutes] = weeklyMinutes.map { NSNumber(value: $0) } as NSArray
         record[Field.sortOrder] = sortOrder as NSNumber
         record[Field.photo] = photoData as NSData?
+        // CloudKit ne garde pas une liste vide : 0 signifie « aucun rappel »
+        let reminders = reminderMinutes.filter { $0 > 0 }
+        record[Field.reminderMinutes] = (reminders.isEmpty ? [0] : reminders).map { NSNumber(value: $0) } as NSArray
     }
 
     func apply(_ record: CKRecord) {
         name = record.string(Field.name)
         emoji = record.string(Field.emoji)
         photoData = record.data(Field.photo)
+        if let reminders = record[Field.reminderMinutes] as? [NSNumber] {
+            reminderMinutes = reminders.map(\.intValue).filter { $0 > 0 }
+        } else {
+            // Enregistrement créé avant les rappels configurables
+            reminderMinutes = [5]
+        }
         colorName = record.string(Field.colorName)
         let minutes = (record[Field.weeklyMinutes] as? [NSNumber])?.map(\.intValue) ?? []
         weeklyMinutes = minutes.count == 7 ? minutes : WeeklyPreset.standard.minutes

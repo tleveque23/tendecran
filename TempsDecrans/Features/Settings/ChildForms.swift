@@ -166,3 +166,65 @@ struct WeeklyMinutesSection: View {
         }
     }
 }
+
+/// Rappels envoyés à l'enfant avant la fin de son temps (ajout et retrait libres)
+struct RemindersSection: View {
+    @Binding var reminders: [Int]
+
+    private static let choices = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120]
+
+    private var sorted: [Int] { Array(Set(reminders)).sorted(by: >) }
+    private var available: [Int] { Self.choices.filter { !reminders.contains($0) } }
+
+    var body: some View {
+        Section {
+            if sorted.isEmpty {
+                Text("Aucun rappel avant la fin")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(sorted, id: \.self) { minutes in
+                HStack {
+                    Label(Self.label(minutes), systemImage: "bell")
+                    Spacer()
+                    Button {
+                        remove(minutes)
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .foregroundStyle(.red)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Retirer le rappel \(Self.label(minutes))"))
+                }
+                .swipeActions {
+                    Button("Retirer", systemImage: "trash", role: .destructive) { remove(minutes) }
+                }
+            }
+            Menu {
+                ForEach(available, id: \.self) { minutes in
+                    Button(Self.label(minutes)) {
+                        withAnimation { reminders.append(minutes) }
+                    }
+                }
+            } label: {
+                Label("Ajouter un rappel", systemImage: "plus.circle.fill")
+            }
+            .disabled(available.isEmpty)
+        } header: {
+            Text("Rappels avant la fin")
+        } footer: {
+            Text("L'enfant reçoit une notification à chaque rappel, puis une autre quand son temps est écoulé. Le minuteur change de couleur au plus petit rappel.")
+        }
+    }
+
+    private func remove(_ minutes: Int) {
+        withAnimation { reminders.removeAll { $0 == minutes } }
+    }
+
+    static func label(_ minutes: Int) -> String {
+        if minutes >= 60 && minutes % 60 == 0 {
+            let hours = minutes / 60
+            return "\(hours) heure\(hours > 1 ? "s" : "") avant"
+        }
+        return "\(minutes) minute\(minutes > 1 ? "s" : "") avant"
+    }
+}

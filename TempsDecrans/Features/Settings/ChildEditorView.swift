@@ -56,6 +56,7 @@ struct ChildEditorView: View {
     @State private var photo: Data?
     @State private var isPickingPhoto = false
     @State private var weekly: [Int]
+    @State private var reminders: [Int]
     @State private var confirmDelete = false
 
     init(child: ChildProfile?) {
@@ -65,12 +66,14 @@ struct ChildEditorView: View {
         _color = State(initialValue: child?.color ?? ChildColor.allCases.randomElement() ?? .indigo)
         _photo = State(initialValue: child?.photoData)
         _weekly = State(initialValue: child?.weeklyMinutes ?? WeeklyPreset.standard.minutes)
+        _reminders = State(initialValue: child?.reminderMinutes ?? [5])
     }
 
     var body: some View {
         Form {
             ChildIdentityFields(name: $name, emoji: $emoji, color: $color, photo: $photo, isPickingPhoto: $isPickingPhoto)
             WeeklyMinutesSection(weekly: $weekly)
+            RemindersSection(reminders: $reminders)
             if child != nil {
                 Section {
                     Button("Supprimer cet enfant", role: .destructive) {
@@ -105,9 +108,12 @@ struct ChildEditorView: View {
             child.colorName = color.rawValue
             child.photoData = photo
             child.weeklyMinutes = weekly
+            child.reminderMinutes = reminders
             store.updated(child)
         } else {
-            store.addChild(name: name.trimmed, emoji: emoji, color: color, photo: photo, weeklyMinutes: weekly)
+            let child = store.addChild(name: name.trimmed, emoji: emoji, color: color, photo: photo, weeklyMinutes: weekly)
+            child.reminderMinutes = reminders
+            store.updated(child)
         }
         Task { await store.refreshAlerts() }
         dismiss()

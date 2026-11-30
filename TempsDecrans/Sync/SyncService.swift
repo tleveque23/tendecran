@@ -173,6 +173,7 @@ final class SyncService {
         parent.passwordSalt = Data([1])
         let child = ChildProfile(recordName: SyncRecordType.child.makeRecordName("schema"), name: "schema")
         child.photoData = Data([1])
+        child.reminderMinutes = [5, 30]
         let models: [any RecordConvertible] = [
             FamilyInfo(recordName: SyncRecordType.family.makeRecordName("schema"), name: "schema"),
             parent,

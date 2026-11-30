@@ -150,3 +150,53 @@ struct WarningTests {
         #expect(status.isOverrun(at: start.addingTimeInterval(61 * 60)))
     }
 }
+
+@Suite("Rappels avant la fin")
+struct ReminderPlannerTests {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test("Rappels à venir programmés à fin − N minutes")
+    func scheduled() {
+        let end = now.addingTimeInterval(60 * 60)
+        let plan = ReminderPlanner.plan(end: end, reminders: [5, 20, 30], now: now, recorded: [:])
+        #expect(plan.scheduled == [
+            5: end.addingTimeInterval(-300),
+            20: end.addingTimeInterval(-1200),
+            30: end.addingTimeInterval(-1800),
+        ])
+        #expect(plan.sendNow == nil)
+    }
+
+    @Test("Temps retiré : le rappel programmé plus tard part tout de suite")
+    func timeRemovedByParent() {
+        // Le rappel des 5 min était programmé dans 50 min, mais il ne reste plus que 3 min
+        let end = now.addingTimeInterval(3 * 60)
+        let plan = ReminderPlanner.plan(end: end, reminders: [5, 20], now: now, recorded: [5: now.addingTimeInterval(50 * 60)])
+        #expect(plan.sendNow == 5)
+        #expect(plan.skipped == [20])
+        #expect(plan.scheduled.isEmpty)
+    }
+
+    @Test("Un rappel déjà parti n'est pas renvoyé")
+    func alreadySent() {
+        let end = now.addingTimeInterval(4 * 60)
+        let plan = ReminderPlanner.plan(end: end, reminders: [5], now: now, recorded: [5: now.addingTimeInterval(-60)])
+        #expect(plan.sendNow == nil)
+        #expect(plan.scheduled.isEmpty)
+    }
+
+    @Test("Démarrage avec peu de temps : seul le rappel le plus proche part")
+    func startLate() {
+        let end = now.addingTimeInterval(12 * 60)
+        let plan = ReminderPlanner.plan(end: end, reminders: [5, 15, 30], now: now, recorded: [:])
+        #expect(plan.sendNow == 15)
+        #expect(plan.skipped == [30])
+        #expect(plan.scheduled == [5: end.addingTimeInterval(-300)])
+    }
+
+    @Test("Temps écoulé : plus aucun rappel")
+    func ended() {
+        let plan = ReminderPlanner.plan(end: now.addingTimeInterval(-1), reminders: [5], now: now, recorded: [:])
+        #expect(plan == ReminderPlanner.Plan())
+    }
+}

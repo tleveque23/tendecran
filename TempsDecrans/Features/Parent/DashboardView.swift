@@ -85,7 +85,7 @@ struct ChildStatusCard: View {
         let status = snapshot.status(for: child, on: .today(now: now))
         let remaining = status.remaining(at: now)
         let isOverrun = remaining < 0
-        let isWarning = status.isRunning && status.isWarning(at: now)
+        let isWarning = status.isRunning && status.isWarning(at: now, threshold: child.warningThreshold)
         let tint = TimerPalette.tint(for: child.color, isWarning: isWarning, isOverrun: isOverrun)
 
         VStack(alignment: .leading, spacing: 18) {
@@ -111,7 +111,7 @@ struct ChildStatusCard: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(isOverrun ? "Dépassement" : (isWarning ? "Moins de 5 minutes" : "Restant"))
+                Text(isOverrun ? "Dépassement" : (isWarning ? "Moins de \(Int(child.warningThreshold / 60)) min" : "Restant"))
                     .font(.subheadline)
                     .foregroundStyle(isOverrun || isWarning ? tint : .secondary)
                 Text((isOverrun ? "+" : "") + TimeFormat.clock(remaining))

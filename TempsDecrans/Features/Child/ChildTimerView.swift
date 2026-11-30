@@ -43,7 +43,7 @@ struct ChildTimerView: View {
         let status = snapshot.status(for: child, on: today)
         let remaining = status.remaining(at: now)
         let isOverrun = remaining < 0
-        let isWarning = status.isWarning(at: now)
+        let isWarning = status.isWarning(at: now, threshold: child.warningThreshold)
         let tint = TimerPalette.tint(for: child.color, isWarning: isWarning, isOverrun: isOverrun)
         let fraction = status.allowance > 0 ? max(0, remaining) / status.allowance : 0
 

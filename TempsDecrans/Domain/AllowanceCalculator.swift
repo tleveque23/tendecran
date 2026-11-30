@@ -37,10 +37,10 @@ nonisolated struct DayStatus: Sendable, Equatable {
         remaining(at: now) < 0
     }
 
-    /// Dans les 5 dernières minutes (pas encore en dépassement)
-    func isWarning(at now: Date) -> Bool {
+    /// Dans les dernières minutes (pas encore en dépassement), 5 par défaut
+    func isWarning(at now: Date, threshold: TimeInterval = warningThreshold) -> Bool {
         let remaining = remaining(at: now)
-        return remaining >= 0 && remaining <= Self.warningThreshold && allowance > 0
+        return remaining >= 0 && remaining <= threshold && allowance > 0
     }
 
     func progress(at now: Date) -> Double {

@@ -136,28 +136,22 @@ final class FamilyStore {
         context.insert(session)
         touch(session)
 
-        let status = status(for: child, on: .today(now: now))
-        if isOwn(session), let end = status.expectedEnd {
-            notifications.scheduleChildEnd(sessionID: session.recordName, childName: child.name, at: end, warnNowIfLate: true)
-            LiveActivityService.shared.start(
-                childName: child.name,
-                emoji: child.emoji,
-                colorName: child.colorName,
-                expectedEnd: end,
-                allowanceMinutes: Int(status.allowance / 60)
-            )
-        }
+        // Rappels, fin du temps et Live Activity sont recalculés à partir de l'état courant
+        Task { await refreshAlerts() }
     }
 
     func stop(child: ChildProfile, now: Date = .now) {
         guard let session = runningSession(for: child.recordName) else { return }
         session.end = now
         touch(session)
-        notifications.cancelChildEnd(sessionID: session.recordName)
         if isOwn(session) {
             LiveActivityService.shared.endAll()
         }
-        Task { await refreshAlerts() }
+        let sessionID = session.recordName
+        Task {
+            await notifications.cancelChildAlerts(sessionID: sessionID)
+            await refreshAlerts()
+        }
     }
 
     /// Une session appartient à cet appareil s'il l'a lancée, ou si elle a été lancée à distance
@@ -278,7 +272,7 @@ final class FamilyStore {
 
     /// Reprogramme les notifications locales selon l'état courant (après une synchro ou une modification)
     func refreshAlerts() async {
-        var childAlerts: [String: (name: String, end: Date)] = [:]
+        var childAlerts: [String: NotificationService.ChildAlert] = [:]
         var parentAlerts: [String: (name: String, end: Date)] = [:]
         let today = DayKey.today()
         var ownActivity: (child: ChildProfile, end: Date, allowance: TimeInterval)?
@@ -287,7 +281,7 @@ final class FamilyStore {
             let status = status(for: child, on: today)
             guard let end = status.expectedEnd else { continue }
             if isOwn(running) {
-                childAlerts[running.recordName] = (child.name, end)
+                childAlerts[running.recordName] = .init(name: child.name, end: end, reminders: child.sortedReminders)
                 ownActivity = (child, end, status.allowance)
             }
             if session.isActive {

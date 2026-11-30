@@ -54,6 +54,8 @@ nonisolated final class ChildProfile: SyncableModel {
     var sortOrder: Int
     /// Photo de profil carrée (JPEG), affichée dans un rond à la place de l'emoji
     var photoData: Data?
+    /// Rappels envoyés à l'enfant avant la fin de son temps, en minutes
+    var reminderMinutes: [Int] = [5]
     var modifiedAt: Date
     var ckSystemFields: Data?
 
