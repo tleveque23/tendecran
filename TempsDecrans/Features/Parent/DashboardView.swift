@@ -90,7 +90,7 @@ struct ChildStatusCard: View {
 
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
-                AvatarView(emoji: child.emoji, color: child.color.color, size: 56)
+                AvatarView(emoji: child.emoji, color: child.color.color, photo: child.photoData, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(child.name)
                         .font(.title2.weight(.semibold))
@@ -135,7 +135,7 @@ struct ChildStatusCard: View {
 
             HStack(spacing: 8) {
                 ForEach([-30, -15, 15, 30, 60], id: \.self) { minutes in
-                    quickButton(minutes)
+                    quickButton(minutes, remaining: remaining)
                 }
             }
 
@@ -175,7 +175,8 @@ struct ChildStatusCard: View {
         .sensoryFeedback(.impact, trigger: isRunning)
     }
 
-    private func quickButton(_ minutes: Int) -> some View {
+    /// Un retrait n'est possible que s'il reste au moins ce temps à retirer
+    private func quickButton(_ minutes: Int, remaining: TimeInterval) -> some View {
         Button {
             store.addAdjustment(child: child, day: .today(), minutes: minutes, reason: "Ajustement rapide")
         } label: {
@@ -189,6 +190,8 @@ struct ChildStatusCard: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
+        .disabled(minutes < 0 && remaining < TimeInterval(-minutes * 60))
+        .opacity(minutes < 0 && remaining < TimeInterval(-minutes * 60) ? 0.4 : 1)
         .accessibilityLabel(Text(minutes == 60 ? "Ajouter une heure" : (minutes > 0 ? "Ajouter \(minutes) minutes" : "Retirer \(abs(minutes)) minutes")))
     }
 }

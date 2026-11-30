@@ -115,15 +115,26 @@ struct PieTimer: View {
 struct AvatarView: View {
     let emoji: String
     let color: Color
+    var photo: Data? = nil
     var size: CGFloat = 44
 
     var body: some View {
-        Text(emoji)
-            .font(.system(size: size * 0.55))
-            .frame(width: size, height: size)
-            .background(color.gradient.opacity(0.25), in: .circle)
-            .overlay(Circle().strokeBorder(color.opacity(0.35), lineWidth: 1))
-            .accessibilityHidden(true)
+        Group {
+            if let photo, let image = AvatarPhoto.image(from: photo) {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(.circle)
+            } else {
+                Text(emoji)
+                    .font(.system(size: size * 0.55))
+                    .frame(width: size, height: size)
+                    .background(color.gradient.opacity(0.25), in: .circle)
+            }
+        }
+        .overlay(Circle().strokeBorder(color.opacity(0.35), lineWidth: 1))
+        .accessibilityHidden(true)
     }
 }
 

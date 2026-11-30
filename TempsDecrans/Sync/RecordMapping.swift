@@ -33,6 +33,7 @@ nonisolated enum Field {
     static let colorName = "colorName"
     static let weeklyMinutes = "weeklyMinutes"
     static let sortOrder = "sortOrder"
+    static let photo = "photo"
     static let childID = "childID"
     static let childName = "childName"
     static let sessionID = "sessionID"
@@ -109,11 +110,13 @@ nonisolated extension ChildProfile: RecordConvertible {
         record[Field.colorName] = colorName as NSString
         record[Field.weeklyMinutes] = weeklyMinutes.map { NSNumber(value: $0) } as NSArray
         record[Field.sortOrder] = sortOrder as NSNumber
+        record[Field.photo] = photoData as NSData?
     }
 
     func apply(_ record: CKRecord) {
         name = record.string(Field.name)
         emoji = record.string(Field.emoji)
+        photoData = record.data(Field.photo)
         colorName = record.string(Field.colorName)
         let minutes = (record[Field.weeklyMinutes] as? [NSNumber])?.map(\.intValue) ?? []
         weeklyMinutes = minutes.count == 7 ? minutes : WeeklyPreset.standard.minutes

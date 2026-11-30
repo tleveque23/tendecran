@@ -7,7 +7,9 @@ struct ChildHomeView: View {
     private var children: [ChildProfile]
 
     @AppStorage("selectedChildID") private var selectedChildID = ""
+    @AppStorage(ChildAppearance.storageKey) private var appearance = ChildAppearance.system
     @State private var showParentLogin = false
+    @State private var editingProfile: ChildProfile?
 
     private var selectedChild: ChildProfile? {
         if children.count == 1 { return children.first }
@@ -24,7 +26,9 @@ struct ChildHomeView: View {
                         description: Text("Un parent doit d'abord ajouter un enfant dans le mode parent.")
                     )
                 } else if let child = selectedChild {
-                    ChildTimerView(child: child)
+                    ChildTimerView(child: child) {
+                        editingProfile = child
+                    }
                 } else {
                     ChildPickerView { child in
                         selectedChildID = child.recordName
@@ -42,6 +46,26 @@ struct ChildHomeView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        if let child = selectedChild {
+                            Button("Modifier mon profil", systemImage: "person.crop.circle") {
+                                editingProfile = child
+                            }
+                        }
+                        Picker(selection: $appearance) {
+                            ForEach(ChildAppearance.allCases) { option in
+                                Label(option.title, systemImage: option.systemImage)
+                                    .tag(option)
+                            }
+                        } label: {
+                            Label("Apparence", systemImage: appearance.systemImage)
+                        }
+                        .pickerStyle(.menu)
+                    } label: {
+                        Label("Apparence et profil", systemImage: appearance == .dark ? "moon.fill" : "circle.lefthalf.filled")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         showParentLogin = true
                     } label: {
@@ -53,6 +77,11 @@ struct ChildHomeView: View {
         .sheet(isPresented: $showParentLogin) {
             ParentLoginView()
         }
+        .sheet(item: $editingProfile) { child in
+            ChildProfileEditor(child: child)
+        }
+        // Réglage propre à l'appareil, appliqué seulement en mode enfant
+        .preferredColorScheme(appearance.colorScheme)
     }
 }
 
@@ -75,7 +104,7 @@ struct ChildPickerView: View {
                             withAnimation(.smooth) { onSelect(child) }
                         } label: {
                             VStack(spacing: 12) {
-                                AvatarView(emoji: child.emoji, color: child.color.color, size: 88)
+                                AvatarView(emoji: child.emoji, color: child.color.color, photo: child.photoData, size: 88)
                                 Text(child.name)
                                     .font(.title3.weight(.semibold))
                                     .foregroundStyle(.primary)

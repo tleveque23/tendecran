@@ -12,6 +12,8 @@ struct CreateFamilyView: View {
     @State private var childName = ""
     @State private var childEmoji = ChildEmoji.choices[0]
     @State private var childColor = ChildColor.indigo
+    @State private var childPhoto: Data?
+    @State private var isPickingPhoto = false
     @State private var weekly = WeeklyPreset.standard.minutes
 
     @State private var step = Step.family
@@ -33,6 +35,7 @@ struct CreateFamilyView: View {
                 }
             }
             .formStyle(.grouped)
+            .avatarPhotoPicker(isPresented: $isPickingPhoto, photo: $childPhoto)
             .navigationTitle(step == .family ? "Nouvelle famille" : "Premier enfant")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -90,13 +93,13 @@ struct CreateFamilyView: View {
 
     @ViewBuilder
     private var childSection: some View {
-        ChildIdentityFields(name: $childName, emoji: $childEmoji, color: $childColor)
+        ChildIdentityFields(name: $childName, emoji: $childEmoji, color: $childColor, photo: $childPhoto, isPickingPhoto: $isPickingPhoto)
         WeeklyMinutesSection(weekly: $weekly)
     }
 
     private func create() {
         store.createFamily(name: familyName.trimmed, parentName: parentName.trimmed, password: password)
-        store.addChild(name: childName.trimmed, emoji: childEmoji, color: childColor, weeklyMinutes: weekly)
+        store.addChild(name: childName.trimmed, emoji: childEmoji, color: childColor, photo: childPhoto, weeklyMinutes: weekly)
         dismiss()
         Task {
             // Publication iCloud en arrière-plan ; peut être relancée depuis les réglages

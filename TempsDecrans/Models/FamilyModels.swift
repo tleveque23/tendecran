@@ -52,6 +52,8 @@ nonisolated final class ChildProfile: SyncableModel {
     /// Minutes accordées par jour de la semaine, lundi en premier
     var weeklyMinutes: [Int]
     var sortOrder: Int
+    /// Photo de profil carrée (JPEG), affichée dans un rond à la place de l'emoji
+    var photoData: Data?
     var modifiedAt: Date
     var ckSystemFields: Data?
 

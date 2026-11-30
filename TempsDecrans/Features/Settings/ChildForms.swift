@@ -1,34 +1,61 @@
 import SwiftUI
+import PhotosUI
 
-/// Prénom, emoji et couleur d'un enfant
+/// Prénom, avatar (emoji ou photo) et couleur d'un enfant
 struct ChildIdentityFields: View {
     @Binding var name: String
     @Binding var emoji: String
     @Binding var color: ChildColor
+    @Binding var photo: Data?
+    /// Présente le sélecteur, géré par `avatarPhotoPicker` sur le formulaire parent
+    @Binding var isPickingPhoto: Bool
+    /// Faux côté enfant : le prénom reste choisi par les parents
+    var allowsNameEditing = true
 
     var body: some View {
         Section {
             HStack(spacing: 14) {
-                AvatarView(emoji: emoji, color: color.color, size: 52)
-                TextField("Prénom de l'enfant", text: $name)
-                    .font(.title3)
+                AvatarView(emoji: emoji, color: color.color, photo: photo, size: 64)
+                if allowsNameEditing {
+                    TextField("Prénom de l'enfant", text: $name)
+                        .font(.title3)
+                } else {
+                    Text(name)
+                        .font(.title2.weight(.semibold))
+                }
             }
         }
 
-        Section("Avatar") {
+        Section {
+            Button(photo == nil ? "Choisir une photo" : "Changer de photo", systemImage: "photo.on.rectangle") {
+                isPickingPhoto = true
+            }
+            if photo != nil {
+                Button("Retirer la photo", systemImage: "trash", role: .destructive) {
+                    withAnimation { photo = nil }
+                }
+                .tint(.red)
+            }
+        } header: {
+            Text("Photo")
+        }
+
+        Section {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 10) {
                 ForEach(ChildEmoji.choices, id: \.self) { choice in
                     Button {
                         emoji = choice
+                        // Choisir un emoji remplace la photo
+                        withAnimation { photo = nil }
                     } label: {
                         Text(choice)
                             .font(.title2)
                             .frame(width: 44, height: 44)
-                            .background(choice == emoji ? color.color.opacity(0.25) : .clear, in: .circle)
+                            .background(choice == emoji && photo == nil ? color.color.opacity(0.25) : .clear, in: .circle)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Avatar \(choice)"))
-                    .accessibilityAddTraits(choice == emoji ? .isSelected : [])
+                    .accessibilityAddTraits(choice == emoji && photo == nil ? .isSelected : [])
                 }
             }
             HStack {
@@ -53,7 +80,61 @@ struct ChildIdentityFields: View {
                 }
             }
             .padding(.vertical, 4)
+        } header: {
+            Text(photo == nil ? "Icône et couleur" : "Icône (remplace la photo) et couleur")
         }
+    }
+
+}
+
+/// Choix d'une photo dans la bibliothèque puis recadrage dans un rond.
+/// À placer sur le formulaire lui-même : une présentation attachée à une section de liste est fermée dès sa reconstruction.
+private struct AvatarPhotoPicker: ViewModifier {
+    @Binding var isPresented: Bool
+    @Binding var photo: Data?
+
+    @State private var pickedItem: PhotosPickerItem?
+    @State private var imageToCrop: CroppableImage?
+    @State private var loadFailed = false
+
+    func body(content: Content) -> some View {
+        content
+            .photosPicker(isPresented: $isPresented, selection: $pickedItem, matching: .images)
+            .onChange(of: pickedItem) { _, item in
+                guard let item else { return }
+                Task { await load(item) }
+            }
+            .sheet(item: $imageToCrop) { item in
+                PhotoCropView(image: item.image) { data in
+                    withAnimation { photo = data }
+                }
+            }
+            .alert("Impossible d'ouvrir cette photo", isPresented: $loadFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Essaie avec une autre photo.")
+            }
+    }
+
+    private func load(_ item: PhotosPickerItem) async {
+        defer { pickedItem = nil }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let image = AvatarPhoto.load(data) else {
+            loadFailed = true
+            return
+        }
+        imageToCrop = CroppableImage(image: image)
+    }
+}
+
+private struct CroppableImage: Identifiable {
+    let id = UUID()
+    let image: CGImage
+}
+
+extension View {
+    func avatarPhotoPicker(isPresented: Binding<Bool>, photo: Binding<Data?>) -> some View {
+        modifier(AvatarPhotoPicker(isPresented: isPresented, photo: photo))
     }
 }
 

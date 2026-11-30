@@ -78,7 +78,7 @@ struct SettingsView: View {
             ForEach(children) { child in
                 NavigationLink(value: child) {
                     HStack(spacing: 12) {
-                        AvatarView(emoji: child.emoji, color: child.color.color, size: 36)
+                        AvatarView(emoji: child.emoji, color: child.color.color, photo: child.photoData, size: 36)
                         VStack(alignment: .leading) {
                             Text(child.name)
                             Text("\(TimeFormat.minutes(child.weeklyMinutes.reduce(0, +))) par semaine")

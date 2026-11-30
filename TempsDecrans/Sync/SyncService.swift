@@ -171,10 +171,12 @@ final class SyncService {
         let parent = ParentProfile(recordName: SyncRecordType.parent.makeRecordName("schema"), name: "schema")
         parent.passwordHash = Data([1])
         parent.passwordSalt = Data([1])
+        let child = ChildProfile(recordName: SyncRecordType.child.makeRecordName("schema"), name: "schema")
+        child.photoData = Data([1])
         let models: [any RecordConvertible] = [
             FamilyInfo(recordName: SyncRecordType.family.makeRecordName("schema"), name: "schema"),
             parent,
-            ChildProfile(recordName: SyncRecordType.child.makeRecordName("schema"), name: "schema"),
+            child,
             DayOverride(recordName: SyncRecordType.dayOverride.makeRecordName("schema"), childID: "schema", day: "2000-01-01", minutes: 1, note: "schema"),
             TimeAdjustment(recordName: SyncRecordType.adjustment.makeRecordName("schema"), childID: "schema", day: "2000-01-01", minutes: 1, reason: "schema", authorName: "schema"),
             session,

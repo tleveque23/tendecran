@@ -53,6 +53,8 @@ struct ChildEditorView: View {
     @State private var name: String
     @State private var emoji: String
     @State private var color: ChildColor
+    @State private var photo: Data?
+    @State private var isPickingPhoto = false
     @State private var weekly: [Int]
     @State private var confirmDelete = false
 
@@ -61,12 +63,13 @@ struct ChildEditorView: View {
         _name = State(initialValue: child?.name ?? "")
         _emoji = State(initialValue: child?.emoji ?? ChildEmoji.choices.randomElement() ?? "🙂")
         _color = State(initialValue: child?.color ?? ChildColor.allCases.randomElement() ?? .indigo)
+        _photo = State(initialValue: child?.photoData)
         _weekly = State(initialValue: child?.weeklyMinutes ?? WeeklyPreset.standard.minutes)
     }
 
     var body: some View {
         Form {
-            ChildIdentityFields(name: $name, emoji: $emoji, color: $color)
+            ChildIdentityFields(name: $name, emoji: $emoji, color: $color, photo: $photo, isPickingPhoto: $isPickingPhoto)
             WeeklyMinutesSection(weekly: $weekly)
             if child != nil {
                 Section {
@@ -77,6 +80,7 @@ struct ChildEditorView: View {
             }
         }
         .formStyle(.grouped)
+        .avatarPhotoPicker(isPresented: $isPickingPhoto, photo: $photo)
         .navigationTitle(child == nil ? "Nouvel enfant" : name)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -99,10 +103,11 @@ struct ChildEditorView: View {
             child.name = name.trimmed
             child.emoji = emoji
             child.colorName = color.rawValue
+            child.photoData = photo
             child.weeklyMinutes = weekly
             store.updated(child)
         } else {
-            store.addChild(name: name.trimmed, emoji: emoji, color: color, weeklyMinutes: weekly)
+            store.addChild(name: name.trimmed, emoji: emoji, color: color, photo: photo, weeklyMinutes: weekly)
         }
         Task { await store.refreshAlerts() }
         dismiss()

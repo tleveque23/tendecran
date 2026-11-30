@@ -5,13 +5,15 @@ import SwiftData
 struct ChildTimerView: View {
     @Environment(FamilyStore.self) private var store
     let child: ChildProfile
+    var onEditProfile: () -> Void = {}
 
     @Query private var sessions: [ScreenSession]
     @Query private var adjustments: [TimeAdjustment]
     @Query private var overrides: [DayOverride]
 
-    init(child: ChildProfile) {
+    init(child: ChildProfile, onEditProfile: @escaping () -> Void = {}) {
         self.child = child
+        self.onEditProfile = onEditProfile
         let childID = child.recordName
         let since = Calendar.current.startOfDay(for: .now).addingTimeInterval(-86_400)
         _sessions = Query(filter: #Predicate<ScreenSession> { $0.childID == childID && ($0.end == nil || $0.start > since) })
@@ -100,7 +102,19 @@ struct ChildTimerView: View {
 
     private func header(now: Date) -> some View {
         VStack(spacing: 8) {
-            AvatarView(emoji: child.emoji, color: child.color.color, size: 64)
+            Button(action: onEditProfile) {
+                AvatarView(emoji: child.emoji, color: child.color.color, photo: child.photoData, size: 80)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 26, height: 26)
+                            .background(child.color.color, in: .circle)
+                            .overlay(Circle().strokeBorder(.background, lineWidth: 2))
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Modifier mon profil")
             Text("Bonjour \(child.name) !")
                 .font(.title2.bold())
             Text(now, format: .dateTime.weekday(.wide).day().month(.wide))

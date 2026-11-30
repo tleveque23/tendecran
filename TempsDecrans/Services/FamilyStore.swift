@@ -89,7 +89,7 @@ final class FamilyStore {
     // MARK: - Enfants
 
     @discardableResult
-    func addChild(name: String, emoji: String, color: ChildColor, weeklyMinutes: [Int]) -> ChildProfile {
+    func addChild(name: String, emoji: String, color: ChildColor, photo: Data? = nil, weeklyMinutes: [Int]) -> ChildProfile {
         let child = ChildProfile(
             name: name,
             emoji: emoji,
@@ -97,6 +97,7 @@ final class FamilyStore {
             weeklyMinutes: weeklyMinutes,
             sortOrder: children.count
         )
+        child.photoData = photo
         context.insert(child)
         touch(child)
         return child

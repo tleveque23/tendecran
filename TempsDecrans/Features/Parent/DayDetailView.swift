@@ -163,7 +163,7 @@ struct DayDetailView: View {
         let remaining = status.remaining(at: now)
         return Section {
             HStack(spacing: 16) {
-                AvatarView(emoji: child.emoji, color: child.color.color, size: 52)
+                AvatarView(emoji: child.emoji, color: child.color.color, photo: child.photoData, size: 52)
                 VStack(alignment: .leading) {
                     Text(child.name).font(.headline)
                     RunningBadge(isRunning: status.isRunning, isOverrun: remaining < 0)
@@ -249,12 +249,15 @@ struct DayDetailView: View {
                 }
             }
             HStack {
+                let remaining = status().remaining(at: .now)
                 ForEach([-15, 15, 30, 60], id: \.self) { minutes in
                     Button(quickLabel(minutes)) {
                         update { $0.newAdjustments.append(DraftAdjustment(minutes: minutes, reason: "")) }
                     }
                     .buttonStyle(.glass)
                     .monospacedDigit()
+                    // On ne retire pas plus que le temps restant
+                    .disabled(minutes < 0 && remaining < TimeInterval(-minutes * 60))
                 }
                 Spacer()
                 Button("Autre…") { showCustomAdjustment = true }
