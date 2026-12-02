@@ -96,6 +96,9 @@
     "Ajouter un parent" : {
 
     },
+    "Ajouter un rappel" : {
+
+    },
     "Ajouter une heure" : {
 
     },
@@ -108,7 +111,13 @@
     "Annuler" : {
 
     },
-    "Arrêté" : {
+    "Aperçu du recadrage" : {
+
+    },
+    "Apparence" : {
+
+    },
+    "Apparence et profil" : {
 
     },
     "Arrêter le minuteur" : {
@@ -120,19 +129,31 @@
     "Aucun enfant" : {
 
     },
+    "Aucun rappel avant la fin" : {
+
+    },
+    "Aucune" : {
+
+    },
     "Aucune session" : {
 
     },
     "Aujourd'hui" : {
 
     },
+    "Automatique" : {
+
+    },
+    "Autorisation" : {
+
+    },
     "Autre…" : {
 
     },
-    "Avatar" : {
+    "Avatar %@" : {
 
     },
-    "Avatar %@" : {
+    "Bannières" : {
 
     },
     "Bientôt terminé" : {
@@ -144,7 +165,13 @@
     "Calendrier" : {
 
     },
+    "Ce compte iCloud a déjà une famille Tandécran, créée sur un autre appareil. Récupérez-la plutôt que d'en créer une nouvelle : vous vous connecterez ensuite au mode parent avec votre mot de passe habituel." : {
+
+    },
     "Ce parent choisira son mot de passe à sa première connexion au mode parent." : {
+
+    },
+    "Ce parent ne pourra plus se connecter au mode parent. Les ajustements qu'il a faits sont conservés." : {
 
     },
     "Cet appareil" : {
@@ -162,7 +189,19 @@
     "Changer d'enfant" : {
 
     },
+    "Changer de photo" : {
+
+    },
     "Changer mon mot de passe" : {
+
+    },
+    "Choisir" : {
+
+    },
+    "Choisir une photo" : {
+
+    },
+    "Clair" : {
 
     },
     "Comment rejoindre" : {
@@ -201,10 +240,29 @@
     "Dépassement" : {
 
     },
+    "Déplace et agrandis ta photo pour qu'elle remplisse le rond." : {
+
+    },
     "Depuis %@" : {
 
     },
+    "Dernière erreur : %@" : {
+
+    },
     "En cours" : {
+
+    },
+    "En cours depuis %@ sur « %@ »" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "En cours depuis %1$@ sur « %2$@ »"
+          }
+        }
+      }
+    },
+    "En pause" : {
 
     },
     "Enfant" : {
@@ -216,6 +274,9 @@
     "Enregistrer" : {
 
     },
+    "Envoyer une notification d'essai" : {
+
+    },
     "Envoyez le lien à cet appareil (Messages, AirDrop, courriel…)." : {
 
     },
@@ -223,6 +284,12 @@
 
     },
     "Erreur de synchronisation" : {
+
+    },
+    "Essai envoyé, il arrive dans 5 secondes" : {
+
+    },
+    "Essaie avec une autre photo." : {
 
     },
     "État" : {
@@ -243,6 +310,12 @@
     "Fermer" : {
 
     },
+    "Fin prévue à %@" : {
+
+    },
+    "Fin prévue inconnue : aucun rappel ne peut être programmé" : {
+
+    },
     "Historique" : {
 
     },
@@ -258,6 +331,15 @@
     "iCloud désactivé" : {
 
     },
+    "Icône (remplace la photo) et couleur" : {
+
+    },
+    "Icône et couleur" : {
+
+    },
+    "Impossible d'ouvrir cette photo" : {
+
+    },
     "Invitation Tandécran" : {
 
     },
@@ -265,6 +347,9 @@
 
     },
     "Jour" : {
+
+    },
+    "L'enfant reçoit une notification à chaque rappel, puis une autre quand son temps est écoulé. Le minuteur change de couleur au plus petit rappel." : {
 
     },
     "Le minuteur sera arrêté à l'enregistrement" : {
@@ -279,13 +364,22 @@
     "Les mots de passe ne correspondent pas." : {
 
     },
+    "Les rappels d'un minuteur sont programmés par l'appareil de l'enfant qui le fait tourner. Les changements faits par un parent n'y arrivent qu'à la prochaine synchro." : {
+
+    },
     "Mettre en pause" : {
 
     },
     "Minuteur arrêté" : {
 
     },
+    "Minuteur en pause" : {
+
+    },
     "Minuteur lancé à %@" : {
+
+    },
+    "Minuteurs" : {
 
     },
     "Mode parent" : {
@@ -310,13 +404,19 @@
     "Modifications non enregistrées" : {
 
     },
-    "Moins de 5 minutes" : {
+    "Modifier mon profil" : {
+
+    },
+    "Moins de %lld min" : {
 
     },
     "Mois précédent" : {
 
     },
     "Mois suivant" : {
+
+    },
+    "Mon profil" : {
 
     },
     "Mot de passe" : {
@@ -340,6 +440,15 @@
     "Note (ex. jour férié)" : {
 
     },
+    "Notifications" : {
+
+    },
+    "Notifications de cet appareil" : {
+
+    },
+    "Notifications programmées sur cet appareil" : {
+
+    },
     "Nouveau" : {
 
     },
@@ -347,6 +456,9 @@
 
     },
     "Nouvelle famille" : {
+
+    },
+    "OK" : {
 
     },
     "Ou collez le lien d'invitation" : {
@@ -376,30 +488,6 @@
         }
       }
     },
-    "TIMER_EVENT_BODY" : {
-      "comment" : "Texte de la notification push de démarrage ou de pause du minuteur, rédigé par l'appareil de l'enfant. %@ = message complet.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
-    },
-    "TIMER_EVENT_TITLE" : {
-      "comment" : "Titre de la notification push reçue par le parent administrateur quand l'enfant démarre ou met en pause son minuteur. %@ = prénom de l'enfant.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
-    },
     "par %@" : {
 
     },
@@ -424,6 +512,12 @@
     "Période suivante" : {
 
     },
+    "Photo" : {
+
+    },
+    "Pour retirer un parent, balayez sa ligne vers la gauche ou faites un clic droit." : {
+
+    },
     "Premier enfant" : {
 
     },
@@ -445,13 +539,31 @@
     "Raison (facultatif)" : {
 
     },
+    "Rappels avant la fin" : {
+
+    },
+    "Rappels gérés par cet appareil" : {
+
+    },
+    "Rappels gérés par un autre appareil" : {
+
+    },
     "Rapports" : {
+
+    },
+    "Recadrer la photo" : {
 
     },
     "Récupération des données depuis iCloud. Cela peut prendre quelques instants." : {
 
     },
+    "Récupération impossible" : {
+
+    },
     "Récupérer le lien d'invitation" : {
+
+    },
+    "Récupérer ma famille" : {
 
     },
     "Réessayer" : {
@@ -481,6 +593,9 @@
     "Retirer" : {
 
     },
+    "Retirer %@ de la famille ?" : {
+
+    },
     "Retirer %lld minutes" : {
 
     },
@@ -491,6 +606,15 @@
 
     },
     "Retirer cet appareil de la famille ?" : {
+
+    },
+    "Retirer de la famille" : {
+
+    },
+    "Retirer la photo" : {
+
+    },
+    "Retirer le rappel %@" : {
 
     },
     "Retour" : {
@@ -509,6 +633,12 @@
 
     },
     "Sessions" : {
+
+    },
+    "Sombre" : {
+
+    },
+    "Son" : {
 
     },
     "Son historique et ses réglages seront supprimés sur tous les appareils." : {
@@ -532,10 +662,16 @@
     "Sur l'appareil du parent administrateur, ouvrez Réglages puis « Inviter un appareil »." : {
 
     },
+    "Synchro iCloud" : {
+
+    },
     "Synchronisation…" : {
 
     },
     "Synchronisé %@" : {
+
+    },
+    "Synchroniser et reprogrammer" : {
 
     },
     "Synchroniser maintenant" : {
@@ -552,6 +688,30 @@
     },
     "Temps restant" : {
 
+    },
+    "TIMER_EVENT_BODY" : {
+      "comment" : "Texte de la notification push de démarrage ou de pause du minuteur, rédigé par l'appareil de l'enfant. %@ = message complet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
+    "TIMER_EVENT_TITLE" : {
+      "comment" : "Titre de la notification push reçue par le parent administrateur quand l'enfant démarre ou met en pause son minuteur. %@ = prénom de l'enfant.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
     },
     "Total : %@ par semaine. Vous pourrez créer des exceptions dans le calendrier." : {
 
@@ -571,6 +731,9 @@
     "Un parent doit d'abord ajouter un enfant dans le mode parent." : {
 
     },
+    "Une famille existe déjà" : {
+
+    },
     "Utilisé" : {
 
     },
@@ -587,6 +750,9 @@
 
     },
     "Vous serez l'administrateur principal. Vous pourrez ajouter un autre parent ensuite." : {
+
+    },
+    "Zoom" : {
 
     }
   },
