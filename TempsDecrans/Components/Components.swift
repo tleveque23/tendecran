@@ -145,7 +145,7 @@ struct RunningBadge: View {
 
     var body: some View {
         Label {
-            Text(isOverrun ? "Dépassement" : (isRunning ? "En cours" : "Arrêté"))
+            Text(isOverrun ? "Dépassement" : (isRunning ? "En cours" : "En pause"))
         } icon: {
             Circle()
                 .fill(color)

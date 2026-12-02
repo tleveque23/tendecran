@@ -9,6 +9,7 @@ nonisolated enum SyncRecordType: String, CaseIterable, Sendable {
     case adjustment = "TimeAdjustment"
     case session = "ScreenSession"
     case overrun = "OverrunEvent"
+    case timerEvent = "TimerEvent"
 
     func makeRecordName(_ suffix: String = UUID().uuidString) -> String {
         "\(rawValue)_\(suffix)"

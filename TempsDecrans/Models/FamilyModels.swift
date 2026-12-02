@@ -203,6 +203,48 @@ nonisolated final class OverrunEvent: SyncableModel {
     }
 }
 
+/// Démarrage ou pause du minuteur par l'enfant.
+/// Sa création déclenche une notification push chez le parent administrateur.
+@Model
+nonisolated final class TimerEvent: SyncableModel {
+    static let syncType = SyncRecordType.timerEvent
+
+    enum Kind: String {
+        case start
+        case pause
+    }
+
+    @Attribute(.unique) var recordName: String
+    var childID: String
+    var childName: String
+    var sessionID: String
+    /// `start` ou `pause`
+    var kind: String
+    /// Texte de la notification, rédigé par l'appareil de l'enfant
+    var message: String
+    var createdAt: Date
+    var modifiedAt: Date
+    var ckSystemFields: Data?
+
+    init(
+        recordName: String = SyncRecordType.timerEvent.makeRecordName(),
+        childID: String = "",
+        childName: String = "",
+        sessionID: String = "",
+        kind: Kind = .start,
+        message: String = ""
+    ) {
+        self.recordName = recordName
+        self.childID = childID
+        self.childName = childName
+        self.sessionID = sessionID
+        self.kind = kind.rawValue
+        self.message = message
+        self.createdAt = .now
+        self.modifiedAt = .now
+    }
+}
+
 nonisolated enum AppSchema {
     static let models: [any PersistentModel.Type] = [
         FamilyInfo.self,
@@ -212,5 +254,6 @@ nonisolated enum AppSchema {
         TimeAdjustment.self,
         ScreenSession.self,
         OverrunEvent.self,
+        TimerEvent.self,
     ]
 }

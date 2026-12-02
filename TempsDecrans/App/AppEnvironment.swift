@@ -27,6 +27,7 @@ final class AppEnvironment {
         store = FamilyStore(context: container.mainContext, sync: sync, session: session)
 
         sync.onRemoteChanges = { [store] in
+            store.notifyNewTimerEvents()
             Task { await store.refreshAlerts() }
         }
         sync.onFamilyRemoved = { [session] in

@@ -28,6 +28,7 @@ final class SyncService {
     static let containerIdentifier = "iCloud.com.tleveque.TempsDecrans"
     static let zoneName = "Famille"
     static let overrunSubscriptionID = "overrun-alerts"
+    static let timerEventSubscriptionID = "timer-events"
 
     private(set) var role: Role
     private(set) var status: Status = .disabled
@@ -80,6 +81,43 @@ final class SyncService {
         configuration.automaticallySync = true
         engine = CKSyncEngine(configuration)
         status = .idle
+        if role == .owner {
+            Task { await installSubscriptionsIfNeeded() }
+        }
+    }
+
+    /// Abonnements aux notifications push du parent administrateur (dépassement, démarrage et pause du minuteur).
+    /// Installés une fois par version : les familles créées avant l'ajout d'un abonnement le reçoivent ainsi au lancement.
+    private func installSubscriptionsIfNeeded() async {
+        let key = "sync.subscriptionsVersion"
+        let version = 2
+        guard role == .owner, let zoneID, defaults.integer(forKey: key) < version else { return }
+        do {
+            try await installOverrunSubscription(zoneID: zoneID)
+            try await installTimerEventSubscription(zoneID: zoneID)
+            defaults.set(version, forKey: key)
+        } catch {
+            logger.error("Abonnements push impossibles : \(error.localizedDescription)")
+        }
+    }
+
+    /// Notification visible chez le parent administrateur quand l'enfant démarre ou met en pause son minuteur
+    private func installTimerEventSubscription(zoneID: CKRecordZone.ID) async throws {
+        let subscription = CKQuerySubscription(
+            recordType: SyncRecordType.timerEvent.rawValue,
+            predicate: NSPredicate(value: true),
+            subscriptionID: Self.timerEventSubscriptionID,
+            options: [.firesOnRecordCreation]
+        )
+        subscription.zoneID = zoneID
+        let info = CKSubscription.NotificationInfo()
+        info.titleLocalizationKey = "TIMER_EVENT_TITLE"
+        info.titleLocalizationArgs = [Field.childName]
+        info.alertLocalizationKey = "TIMER_EVENT_BODY"
+        info.alertLocalizationArgs = [Field.message]
+        info.soundName = "default"
+        subscription.notificationInfo = info
+        _ = try await container.privateCloudDatabase.modifySubscriptions(saving: [subscription], deleting: [])
     }
 
     func syncNow() async {
@@ -151,12 +189,6 @@ final class SyncService {
                 setShareURL(saved.url)
             }
 
-            do {
-                try await installOverrunSubscription(zoneID: zoneID)
-            } catch {
-                logger.error("Abonnement aux dépassements impossible : \(error.localizedDescription)")
-            }
-
             defaults.set(CKCurrentUserDefaultName, forKey: Keys.zoneOwner)
             setRole(.owner)
             start()
@@ -222,6 +254,7 @@ final class SyncService {
             TimeAdjustment(recordName: SyncRecordType.adjustment.makeRecordName("schema"), childID: "schema", day: "2000-01-01", minutes: 1, reason: "schema", authorName: "schema"),
             session,
             OverrunEvent(recordName: SyncRecordType.overrun.makeRecordName("schema"), childID: "schema", childName: "schema", sessionID: "schema", day: "2000-01-01"),
+            TimerEvent(recordName: SyncRecordType.timerEvent.makeRecordName("schema"), childID: "schema", childName: "schema", sessionID: "schema", kind: .pause, message: "schema"),
         ]
         let records = models.map { $0.makeRecord(zoneID: zoneID) }
         let database = container.privateCloudDatabase
@@ -281,6 +314,7 @@ final class SyncService {
         engine = nil
         try? FileManager.default.removeItem(at: stateURL)
         defaults.removeObject(forKey: Keys.zoneOwner)
+        defaults.removeObject(forKey: "sync.subscriptionsVersion")
         defaults.removeObject(forKey: Keys.lastSync)
         setShareURL(nil)
         setRole(.none)

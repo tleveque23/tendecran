@@ -128,6 +128,15 @@ final class NotificationService: NSObject {
         }
     }
 
+    /// Notification immédiate (événement reçu par la synchro)
+    func sendNow(id: String, title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        schedule(id: id, content: content, at: .now)
+    }
+
     // MARK: - Diagnostic
 
     /// Dernière erreur de programmation, affichée dans le diagnostic

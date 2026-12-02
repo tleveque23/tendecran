@@ -21,6 +21,7 @@ extension ModelContext {
         case .adjustment: return fetchOne(#Predicate<TimeAdjustment> { $0.recordName == recordName })
         case .session: return fetchOne(#Predicate<ScreenSession> { $0.recordName == recordName })
         case .overrun: return fetchOne(#Predicate<OverrunEvent> { $0.recordName == recordName })
+        case .timerEvent: return fetchOne(#Predicate<TimerEvent> { $0.recordName == recordName })
         }
     }
 
@@ -34,6 +35,7 @@ extension ModelContext {
         case .adjustment: TimeAdjustment(recordName: recordName)
         case .session: ScreenSession(recordName: recordName)
         case .overrun: OverrunEvent(recordName: recordName)
+        case .timerEvent: TimerEvent(recordName: recordName)
         }
         insert(model)
         return model
@@ -48,6 +50,7 @@ extension ModelContext {
         result += (try? fetch(FetchDescriptor<TimeAdjustment>())) ?? []
         result += (try? fetch(FetchDescriptor<ScreenSession>())) ?? []
         result += (try? fetch(FetchDescriptor<OverrunEvent>())) ?? []
+        result += (try? fetch(FetchDescriptor<TimerEvent>())) ?? []
         return result
     }
 
@@ -59,6 +62,7 @@ extension ModelContext {
         try? delete(model: TimeAdjustment.self)
         try? delete(model: ScreenSession.self)
         try? delete(model: OverrunEvent.self)
+        try? delete(model: TimerEvent.self)
         try? save()
     }
 }

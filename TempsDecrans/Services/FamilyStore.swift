@@ -136,6 +136,9 @@ final class FamilyStore {
         )
         context.insert(session)
         touch(session)
+        if !isRemote {
+            recordTimerEvent(.start, child: child, session: session, now: now)
+        }
 
         // Rappels, fin du temps et Live Activity sont recalculés à partir de l'état courant
         Task { await refreshAlerts() }
@@ -148,11 +151,66 @@ final class FamilyStore {
         if isOwn(session) {
             LiveActivityService.shared.endAll()
         }
+        if !self.session.isActive {
+            recordTimerEvent(.pause, child: child, session: session, now: now)
+        }
         let sessionID = session.recordName
         Task {
             await notifications.cancelChildAlerts(sessionID: sessionID)
             await refreshAlerts()
         }
+    }
+
+    /// Prévient les parents que l'enfant a démarré ou mis en pause son minuteur
+    /// (notification push chez l'administrateur, notification locale chez l'autre parent)
+    private func recordTimerEvent(_ kind: TimerEvent.Kind, child: ChildProfile, session: ScreenSession, now: Date) {
+        let status = status(for: child, on: .today(now: now))
+        let remaining = status.remaining(at: now)
+        let left = remaining >= 0
+            ? "Il reste \(TimeFormat.duration(remaining))."
+            : "Dépassement de \(TimeFormat.duration(-remaining))."
+        let action = switch kind {
+        case .start: status.usedClosed > 0 ? "a repris son minuteur" : "a démarré son minuteur"
+        case .pause: "a mis son minuteur en pause"
+        }
+        let event = TimerEvent(
+            childID: child.recordName,
+            childName: child.name,
+            sessionID: session.recordName,
+            kind: kind,
+            message: "\(child.name) \(action). \(left)"
+        )
+        context.insert(event)
+        touch(event)
+
+        // Les événements ne servent qu'aux notifications : on efface ceux de plus de deux jours
+        let cutoff = now.addingTimeInterval(-2 * 86_400)
+        let old = (try? context.fetch(FetchDescriptor<TimerEvent>(predicate: #Predicate { $0.createdAt < cutoff }))) ?? []
+        for event in old {
+            delete(event)
+        }
+    }
+
+    /// Chez un parent qui n'est pas l'administrateur, les démarrages et pauses reçus par la synchro
+    /// deviennent des notifications locales (l'administrateur les reçoit déjà en push)
+    func notifyNewTimerEvents(now: Date = .now) {
+        let seenKey = "notifications.seenTimerEvents"
+        var seen = Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? [])
+        let since = now.addingTimeInterval(-15 * 60)
+        let recent = (try? context.fetch(FetchDescriptor<TimerEvent>(
+            predicate: #Predicate { $0.createdAt > since },
+            sortBy: [SortDescriptor(\.createdAt)]
+        ))) ?? []
+        let shouldNotify = session.isActive && sync.role == .participant
+        for event in recent where !seen.contains(event.recordName) {
+            seen.insert(event.recordName)
+            if shouldNotify {
+                notifications.sendNow(id: "parent-timer-\(event.recordName)", title: event.childName, body: event.message)
+            }
+        }
+        // On ne garde que les identifiants encore récents
+        let recentNames = Set(recent.map(\.recordName))
+        UserDefaults.standard.set(Array(seen.intersection(recentNames)), forKey: seenKey)
     }
 
     /// Une session appartient à cet appareil s'il l'a lancée, ou si elle a été lancée à distance

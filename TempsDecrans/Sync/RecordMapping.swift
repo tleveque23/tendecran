@@ -35,6 +35,8 @@ nonisolated enum Field {
     static let sortOrder = "sortOrder"
     static let photo = "photo"
     static let reminderMinutes = "reminderMinutes"
+    static let kind = "kind"
+    static let message = "message"
     static let childID = "childID"
     static let childName = "childName"
     static let sessionID = "sessionID"
@@ -202,6 +204,26 @@ nonisolated extension OverrunEvent: RecordConvertible {
         childName = record.string(Field.childName)
         sessionID = record.string(Field.sessionID)
         day = record.string(Field.day)
+        createdAt = record.date(Field.createdAt) ?? createdAt
+    }
+}
+
+nonisolated extension TimerEvent: RecordConvertible {
+    func populate(_ record: CKRecord) {
+        record[Field.childID] = childID as NSString
+        record[Field.childName] = childName as NSString
+        record[Field.sessionID] = sessionID as NSString
+        record[Field.kind] = kind as NSString
+        record[Field.message] = message as NSString
+        record[Field.createdAt] = createdAt as NSDate
+    }
+
+    func apply(_ record: CKRecord) {
+        childID = record.string(Field.childID)
+        childName = record.string(Field.childName)
+        sessionID = record.string(Field.sessionID)
+        kind = record.string(Field.kind)
+        message = record.string(Field.message)
         createdAt = record.date(Field.createdAt) ?? createdAt
     }
 }

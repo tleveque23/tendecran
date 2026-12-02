@@ -101,7 +101,7 @@ struct ChildStatusCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("Minuteur arrêté")
+                        Text("Minuteur en pause")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -142,12 +142,28 @@ struct ChildStatusCard: View {
             timerButton(isRunning: status.isRunning, hasUsage: status.used(at: now) > 0)
         }
         .padding(24)
-        .background(.background.secondary, in: .rect(cornerRadius: 26))
+        .background {
+            // Fond teinté selon l'état : vert en cours, orange bientôt fini, rouge en dépassement, neutre en pause
+            RoundedRectangle(cornerRadius: 26)
+                .fill(.background.secondary)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 26)
+                        .fill(stateColor(isRunning: status.isRunning, isWarning: isWarning, isOverrun: isOverrun).gradient.opacity(0.22))
+                }
+                .animation(.smooth, value: status.isRunning)
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 26)
                 .strokeBorder(tint.opacity(status.isRunning ? 0.5 : 0), lineWidth: 2)
         }
         .contentShape(.rect(cornerRadius: 26))
+    }
+
+    private func stateColor(isRunning: Bool, isWarning: Bool, isOverrun: Bool) -> Color {
+        guard isRunning else { return .clear }
+        if isOverrun { return .red }
+        if isWarning { return .orange }
+        return .green
     }
 
     /// Pause ou reprise du minuteur à distance (l'appareil de l'enfant suit après la synchro)
