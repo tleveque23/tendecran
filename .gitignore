@@ -12,3 +12,6 @@ build/
 # Swift Package Manager
 .build/
 .swiftpm/
+
+# Fichiers de travail du navigateur de test Playwright
+.playwright-cli/
