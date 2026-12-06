@@ -34,6 +34,8 @@ final class SyncService {
     private(set) var status: Status = .disabled
     private(set) var lastSyncDate: Date?
     private(set) var shareURL: URL?
+    /// Dernières erreurs iCloud, affichées dans le diagnostic (la plus récente en premier)
+    private(set) var recentErrors: [String] = []
 
     /// Appelé après l'application de changements reçus du serveur
     @ObservationIgnored var onRemoteChanges: (() -> Void)?
@@ -125,10 +127,94 @@ final class SyncService {
         do {
             try await engine.fetchChanges()
             try await engine.sendChanges()
+        } catch is CancellationError {
+            // L'écran qui synchronisait a été fermé : rien d'anormal
+        } catch let error as CKError where error.code == .operationCancelled {
         } catch {
-            logger.error("Synchronisation manuelle échouée : \(error.localizedDescription)")
+            let detail = Self.describe(error)
+            logger.error("Synchronisation manuelle échouée : \(detail)")
+            recordError("Synchro : \(detail)")
             status = .failed(error.localizedDescription)
         }
+    }
+
+    /// Erreur détaillée : code, cause sous-jacente et erreurs par enregistrement.
+    /// « Failed to send changes » seul ne dit pas ce qui bloque.
+    nonisolated static func describe(_ error: Error, depth: Int = 0) -> String {
+        let ns = error as NSError
+        var parts = ["\(ns.domain) \(ns.code) : \(ns.localizedDescription)"]
+        if let ck = error as? CKError {
+            if let partial = ck.partialErrorsByItemID, !partial.isEmpty {
+                let items = partial.prefix(4).map { key, value in
+                    let name = (key as? CKRecord.ID)?.recordName ?? "\(key)"
+                    return "\(name.prefix(28)) → \((value as NSError).code) \(value.localizedDescription)"
+                }
+                parts.append("par enregistrement (\(partial.count)) : " + items.joined(separator: " ; "))
+            }
+            if let retry = ck.retryAfterSeconds {
+                parts.append("réessayer dans \(Int(retry)) s")
+            }
+        }
+        if depth < 3, let underlying = ns.userInfo[NSUnderlyingErrorKey] as? Error {
+            parts.append("cause : " + describe(underlying, depth: depth + 1))
+        }
+        if let reason = ns.userInfo[NSLocalizedFailureReasonErrorKey] as? String {
+            parts.append(reason)
+        }
+        if let server = ns.userInfo["CKErrorDescription"] as? String ?? ns.userInfo["ServerErrorDescription"] as? String {
+            parts.append("serveur : \(server)")
+        }
+        return parts.joined(separator: " | ")
+    }
+
+    // MARK: - Diagnostic et réparation
+
+    private func recordError(_ message: String) {
+        let time = Date.now.formatted(date: .abbreviated, time: .shortened)
+        recentErrors.insert("\(time) — \(message)", at: 0)
+        if recentErrors.count > 20 { recentErrors.removeLast(recentErrors.count - 20) }
+    }
+
+    /// Changements locaux pas encore envoyés à iCloud
+    var pendingChangeCount: Int {
+        engine?.state.pendingRecordZoneChanges.count ?? 0
+    }
+
+    var zoneOwnerDescription: String {
+        guard let owner = defaults.string(forKey: Keys.zoneOwner) else { return "Aucune" }
+        return owner == CKCurrentUserDefaultName ? "Ce compte iCloud" : "Autre compte (\(owner.suffix(6)))"
+    }
+
+    func accountStatusDescription() async -> String {
+        do {
+            return switch try await container.accountStatus() {
+            case .available: "Connecté"
+            case .noAccount: "Aucun compte iCloud"
+            case .restricted: "Restreint"
+            case .couldNotDetermine: "Indéterminé"
+            case .temporarilyUnavailable: "Temporairement indisponible"
+            @unknown default: "Inconnu"
+            }
+        } catch {
+            return "Erreur : \(error.localizedDescription)"
+        }
+    }
+
+    /// Remet en file d'envoi toutes les données de cet appareil (rattrape des changements jamais envoyés).
+    /// Les conflits se règlent comme d'habitude : la modification la plus récente gagne.
+    func resendAllLocalRecords() async {
+        enqueueAllLocalRecords()
+        await syncNow()
+    }
+
+    /// Oublie l'état de synchro et redemande toutes les données à iCloud.
+    /// Rien n'est effacé sur l'appareil : les données reçues s'ajoutent ou remplacent les plus anciennes.
+    func refetchEverything() async {
+        guard role != .none else { return }
+        engine = nil
+        try? FileManager.default.removeItem(at: stateURL)
+        start()
+        await syncNow()
     }
 
     // MARK: - Création et partage
@@ -432,9 +518,16 @@ final class SyncService {
             case .networkFailure, .networkUnavailable, .serviceUnavailable, .requestRateLimited, .zoneBusy, .notAuthenticated, .operationCancelled:
                 // CKSyncEngine réessaie automatiquement
                 break
+            case .batchRequestFailed:
+                // Un autre enregistrement du même envoi a échoué : celui-ci n'y est pour rien, on le renvoie
+                retry.append(.saveRecord(recordID))
             default:
                 logger.error("Envoi échoué pour \(recordID.recordName) : \(failure.error.localizedDescription)")
+                recordError("Envoi de \(recordID.recordName.prefix(24)) : \(Self.describe(failure.error))")
             }
+        }
+        for (recordID, error) in sent.failedRecordDeletes where error.code != .unknownItem {
+            recordError("Suppression de \(recordID.recordName.prefix(24)) : \(error.localizedDescription) (code \(error.code.rawValue))")
         }
         if !retry.isEmpty {
             engine.state.add(pendingRecordZoneChanges: retry)
@@ -473,6 +566,11 @@ extension SyncService: CKSyncEngineDelegate {
 
         case .fetchedRecordZoneChanges(let changes):
             applyFetched(changes)
+
+        case .sentDatabaseChanges(let sent):
+            for failure in sent.failedZoneSaves {
+                recordError("Zone \(failure.zone.zoneID.zoneName) : \(failure.error.localizedDescription)")
+            }
 
         case .sentRecordZoneChanges(let sent):
             handleSent(sent, engine: syncEngine)

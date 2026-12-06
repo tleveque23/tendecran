@@ -135,6 +135,9 @@
     "Aucune" : {
 
     },
+    "Aucune erreur iCloud depuis le lancement" : {
+
+    },
     "Aucune session" : {
 
     },
@@ -186,6 +189,9 @@
     "Cette période n'a pas commencé." : {
 
     },
+    "Changements à envoyer" : {
+
+    },
     "Changer d'enfant" : {
 
     },
@@ -205,6 +211,9 @@
 
     },
     "Comment rejoindre" : {
+
+    },
+    "Compte iCloud" : {
 
     },
     "Confirmer" : {
@@ -249,6 +258,12 @@
     "Dernière erreur : %@" : {
 
     },
+    "Diagnostic" : {
+
+    },
+    "Diagnostic de cet appareil" : {
+
+    },
     "En cours" : {
 
     },
@@ -272,6 +287,9 @@
 
     },
     "Enregistrer" : {
+
+    },
+    "Envoi en cours…" : {
 
     },
     "Envoyer une notification d'essai" : {
@@ -305,6 +323,9 @@
 
     },
     "Famille" : {
+
+    },
+    "Famille iCloud" : {
 
     },
     "Fermer" : {
@@ -443,9 +464,6 @@
     "Notifications" : {
 
     },
-    "Notifications de cet appareil" : {
-
-    },
     "Notifications programmées sur cet appareil" : {
 
     },
@@ -557,6 +575,9 @@
     "Récupération des données depuis iCloud. Cela peut prendre quelques instants." : {
 
     },
+    "Récupération en cours…" : {
+
+    },
     "Récupération impossible" : {
 
     },
@@ -579,6 +600,9 @@
 
     },
     "Rejoindre une famille" : {
+
+    },
+    "Renvoyer les données de cet appareil" : {
 
     },
     "Reprendre le minuteur" : {
@@ -623,6 +647,9 @@
     "Revenir au mois en cours" : {
 
     },
+    "Rôle de l'appareil" : {
+
+    },
     "Se connecter" : {
 
     },
@@ -633,6 +660,9 @@
 
     },
     "Sessions" : {
+
+    },
+    "Si deux appareils n'affichent pas les mêmes données, « Renvoyer » envoie tout ce que cet appareil connaît, et « Tout récupérer » redemande tout à iCloud. Rien n'est effacé." : {
 
     },
     "Sombre" : {
@@ -663,6 +693,9 @@
 
     },
     "Synchro iCloud" : {
+
+    },
+    "Synchronisation iCloud" : {
 
     },
     "Synchronisation…" : {
@@ -720,6 +753,9 @@
 
     },
     "Touchez le lien reçu ici : l'app s'ouvre et rejoint la famille." : {
+
+    },
+    "Tout récupérer depuis iCloud" : {
 
     },
     "Type" : {

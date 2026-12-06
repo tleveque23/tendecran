@@ -53,7 +53,7 @@ struct ChildHomeView: View {
                                 editingProfile = child
                             }
                         }
-                        Button("Notifications de cet appareil", systemImage: "bell.badge") {
+                        Button("Diagnostic de cet appareil", systemImage: "bell.badge") {
                             showNotifications = true
                         }
                         Picker(selection: $appearance) {

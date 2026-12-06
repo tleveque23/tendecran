@@ -16,17 +16,21 @@ struct NotificationDiagnosticsView: View {
     @State private var pending: [NotificationService.PendingItem] = []
     @State private var isRefreshing = false
     @State private var testSent = false
+    @State private var accountStatus = "…"
+    @State private var pendingCount = 0
+    @State private var repairing: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                syncSection
                 permissionSection
                 timersSection
                 pendingSection
                 actionsSection
             }
             .formStyle(.grouped)
-            .navigationTitle("Notifications")
+            .navigationTitle("Diagnostic")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
 #endif
@@ -44,6 +48,66 @@ struct NotificationDiagnosticsView: View {
     }
 
     // MARK: Sections
+
+    private var syncSection: some View {
+        Section {
+            LabeledContent("Compte iCloud", value: accountStatus)
+            LabeledContent("Rôle de l'appareil", value: roleText)
+            LabeledContent("Famille iCloud", value: sync.zoneOwnerDescription)
+            LabeledContent("Changements à envoyer", value: "\(pendingCount)")
+            HStack {
+                Text("État")
+                Spacer()
+                SyncStatusLabel()
+                    .foregroundStyle(.secondary)
+            }
+            if sync.recentErrors.isEmpty {
+                Text("Aucune erreur iCloud depuis le lancement")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(sync.recentErrors, id: \.self) { error in
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .textSelection(.enabled)
+                }
+            }
+            Button {
+                repair("Renvoi") { await sync.resendAllLocalRecords() }
+            } label: {
+                Label(repairing == "Renvoi" ? "Envoi en cours…" : "Renvoyer les données de cet appareil", systemImage: "icloud.and.arrow.up")
+            }
+            .disabled(repairing != nil || sync.role == .none)
+            Button {
+                repair("Récupération") { await sync.refetchEverything() }
+            } label: {
+                Label(repairing == "Récupération" ? "Récupération en cours…" : "Tout récupérer depuis iCloud", systemImage: "icloud.and.arrow.down")
+            }
+            .disabled(repairing != nil || sync.role == .none)
+        } header: {
+            Text("Synchronisation iCloud")
+        } footer: {
+            Text("Si deux appareils n'affichent pas les mêmes données, « Renvoyer » envoie tout ce que cet appareil connaît, et « Tout récupérer » redemande tout à iCloud. Rien n'est effacé.")
+        }
+    }
+
+    private var roleText: String {
+        switch sync.role {
+        case .owner: "Administrateur (propriétaire)"
+        case .participant: "Invité"
+        case .none: "Pas de synchro iCloud"
+        }
+    }
+
+    private func repair(_ name: String, _ action: @escaping () async -> Void) {
+        repairing = name
+        Task {
+            await action()
+            await store.refreshAlerts()
+            await reload()
+            repairing = nil
+        }
+    }
 
     private var permissionSection: some View {
         Section("Autorisation") {
@@ -161,6 +225,8 @@ struct NotificationDiagnosticsView: View {
     // MARK: Actions
 
     private func reload() async {
+        accountStatus = await sync.accountStatusDescription()
+        pendingCount = sync.pendingChangeCount
         settings = await NotificationService.shared.settings()
         pending = await NotificationService.shared.pendingItems()
     }

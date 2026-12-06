@@ -255,7 +255,7 @@ struct SettingsView: View {
             Button {
                 showNotifications = true
             } label: {
-                Label("Notifications de cet appareil", systemImage: "bell.badge")
+                Label("Diagnostic de cet appareil", systemImage: "bell.badge")
             }
             Button {
                 withAnimation { session.signOut() }
