@@ -8,17 +8,6 @@ struct DashboardView: View {
 
     @Query(sort: [SortDescriptor(\ChildProfile.sortOrder), SortDescriptor(\ChildProfile.name)])
     private var children: [ChildProfile]
-    @Query private var sessions: [ScreenSession]
-    @Query private var adjustments: [TimeAdjustment]
-    @Query private var overrides: [DayOverride]
-
-    init() {
-        let since = Calendar.current.startOfDay(for: .now).addingTimeInterval(-86_400)
-        let today = DayKey.today().rawValue
-        _sessions = Query(filter: #Predicate<ScreenSession> { $0.end == nil || $0.start > since })
-        _adjustments = Query(filter: #Predicate<TimeAdjustment> { $0.day == today })
-        _overrides = Query(filter: #Predicate<DayOverride> { $0.day == today })
-    }
 
     var body: some View {
         NavigationStack {
@@ -32,19 +21,12 @@ struct DashboardView: View {
                     .padding(.top, 80)
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 20)], spacing: 16) {
-                            ForEach(children) { child in
-                                NavigationLink(value: child) {
-                                    ChildStatusCard(
-                                        child: child,
-                                        snapshot: FamilySnapshot(overrides: overrides, adjustments: adjustments, sessions: sessions),
-                                        now: context.date
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding()
+                        let day = DayKey.today(now: context.date)
+                        // Les requêtes dépendent du jour : on les recrée à minuit.
+                        // Sinon, sur un Mac resté ouvert, l'écran filtrait encore le jour de son ouverture
+                        // et les ajustements d'aujourd'hui n'apparaissaient pas.
+                        TodayCards(children: children, day: day, now: context.date)
+                            .id(day.rawValue)
                     }
                 }
 
@@ -71,6 +53,42 @@ struct DashboardView: View {
                 }
             }
         }
+    }
+}
+
+/// Cartes des enfants pour un jour donné ; les requêtes sont construites pour ce jour
+private struct TodayCards: View {
+    let children: [ChildProfile]
+    let now: Date
+
+    @Query private var sessions: [ScreenSession]
+    @Query private var adjustments: [TimeAdjustment]
+    @Query private var overrides: [DayOverride]
+
+    init(children: [ChildProfile], day: DayKey, now: Date) {
+        self.children = children
+        self.now = now
+        let since = day.interval().start.addingTimeInterval(-86_400)
+        let dayValue = day.rawValue
+        _sessions = Query(filter: #Predicate<ScreenSession> { $0.end == nil || $0.start > since })
+        _adjustments = Query(filter: #Predicate<TimeAdjustment> { $0.day == dayValue })
+        _overrides = Query(filter: #Predicate<DayOverride> { $0.day == dayValue })
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 20)], spacing: 16) {
+            ForEach(children) { child in
+                NavigationLink(value: child) {
+                    ChildStatusCard(
+                        child: child,
+                        snapshot: FamilySnapshot(overrides: overrides, adjustments: adjustments, sessions: sessions),
+                        now: now
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding()
     }
 }
 
