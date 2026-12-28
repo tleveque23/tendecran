@@ -4,6 +4,8 @@
 <dict>
 	<key>CKSharingSupported</key>
 	<true/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Tandécran fait sonner une alarme, même en mode silencieux, quand un enfant dépasse son temps d'écran d'une heure.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

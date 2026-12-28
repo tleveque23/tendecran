@@ -24,6 +24,13 @@ enum DemoData {
             let remaining = Int(store.status(for: first, on: .today()).remaining(at: .now) / 60)
             store.addAdjustment(child: first, day: .today(), minutes: 3 - remaining, reason: "Démo")
         }
+        // `-demoAutoStop` : l'arrêt automatique (1 h de dépassement) arrive dans 25 secondes
+        if arguments.contains("-demoAutoStop"), store.runningSession(for: first.recordName) == nil {
+            let remaining = store.status(for: first, on: .today()).remaining(at: .now)
+            store.addAdjustment(child: first, day: .today(), minutes: -Int(remaining / 60) - 50, reason: "Démo")
+            let left = store.status(for: first, on: .today()).remaining(at: .now)
+            store.start(child: first, now: .now.addingTimeInterval(-(left + AutoStop.overrunLimit) + 25))
+        }
         if let index = arguments.firstIndex(of: "-demoScreen"), arguments.indices.contains(index + 1) {
             switch arguments[index + 1] {
             case "parent":

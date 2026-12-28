@@ -63,4 +63,67 @@ struct FamilyStoreTests {
         #expect(events.first { $0.kind == "start" }?.message == "Gabriel a démarré son minuteur. Il reste 1 h 30.")
         #expect(events.first { $0.kind == "pause" }?.message == "Gabriel a mis son minuteur en pause. Il reste 1 h 10.")
     }
+
+    private func makeStore(minutes: Int = 90) throws -> (FamilyStore, ChildProfile) {
+        let context = try makeContainer().mainContext
+        let session = AdminSession()
+        session.signOut()
+        let store = FamilyStore(context: context, sync: SyncService(context: context), session: session)
+        let child = ChildProfile(name: "Gabriel", weeklyMinutes: Array(repeating: minutes, count: 7))
+        context.insert(child)
+        return (store, child)
+    }
+
+    private func sessions(_ store: FamilyStore) throws -> [ScreenSession] {
+        try store.context.fetch(FetchDescriptor<ScreenSession>(sortBy: [SortDescriptor(\.start)]))
+    }
+
+    /// Jour passé, pour que l'heure réelle du test n'intervienne pas
+    private var dayStart: Date { DayKey.today().adding(days: -3).startDate() }
+
+    @Test("Une heure de dépassement : arrêt à l'heure prévue, même constaté plus tard")
+    func overrunAutoStop() throws {
+        let (store, child) = try makeStore()
+        let start = dayStart.addingTimeInterval(10 * 3600)
+        store.start(child: child, now: start)
+        let limit = start.addingTimeInterval(150 * 60)
+
+        #expect(!store.enforceAutoStops(now: limit.addingTimeInterval(-60)))
+        #expect(store.enforceAutoStops(now: limit.addingTimeInterval(3 * 3600)))
+        #expect(try sessions(store).map(\.end) == [limit])
+        // Ni démarrage ni pause : l'arrêt automatique n'est pas un geste de l'enfant
+        #expect(try store.context.fetch(FetchDescriptor<TimerEvent>()).map(\.kind) == ["start"])
+    }
+
+    @Test("Minuit : arrêt, puis nouvelle journée à zéro et minuteur utilisable")
+    func midnightAutoStop() throws {
+        let (store, child) = try makeStore()
+        let start = dayStart.addingTimeInterval(23 * 3600)
+        let nextDay = DayKey(start).adding(days: 1)
+        let morning = nextDay.startDate().addingTimeInterval(8 * 3600)
+        store.start(child: child, now: start)
+
+        // Avant même que l'arrêt soit enregistré, la nouvelle journée est vierge
+        #expect(!store.status(for: child, on: nextDay).isRunning)
+        #expect(store.status(for: child, on: nextDay).used(at: morning) == 0)
+
+        store.start(child: child, now: morning)
+        let all = try sessions(store)
+        #expect(all.count == 2)
+        #expect(all.first?.end == nextDay.startDate())
+        #expect(all.last?.end == nil)
+        #expect(store.status(for: child, on: nextDay).remaining(at: morning) == 90 * 60)
+    }
+
+    @Test("L'arrêt automatique ne l'emporte pas sur une vraie pause pas encore synchronisée")
+    func autoStopKeepsOlderDate() throws {
+        let (store, child) = try makeStore()
+        let start = dayStart.addingTimeInterval(10 * 3600)
+        store.start(child: child, now: start)
+        let session = try #require(try sessions(store).first)
+        let modified = session.modifiedAt
+        store.enforceAutoStops(now: start.addingTimeInterval(6 * 3600))
+        #expect(session.end != nil)
+        #expect(session.modifiedAt.timeIntervalSince(modified) < 1)
+    }
 }

@@ -239,6 +239,7 @@ struct SyncStatusLabel: View {
 /// sans ce filet, un minuteur relancé sur un autre appareil pouvait rester « arrêté » à l'écran.
 private struct PeriodicSync: ViewModifier {
     @Environment(SyncService.self) private var sync
+    @Environment(FamilyStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
 
     let interval: Duration
@@ -248,6 +249,7 @@ private struct PeriodicSync: ViewModifier {
             guard scenePhase == .active, sync.isEnabled else { return }
             while !Task.isCancelled {
                 await sync.syncNow()
+                store.enforceAutoStops()
                 try? await Task.sleep(for: interval)
             }
         }

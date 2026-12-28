@@ -8,6 +8,7 @@ final class FamilyStore {
     @ObservationIgnored let sync: SyncService
     @ObservationIgnored let session: AdminSession
     @ObservationIgnored private let notifications = NotificationService.shared
+    @ObservationIgnored private var autoStopTask: Task<Void, Never>?
 
     init(context: ModelContext, sync: SyncService, session: AdminSession) {
         self.context = context
@@ -123,6 +124,8 @@ final class FamilyStore {
     // MARK: - Minuteur
 
     func start(child: ChildProfile, now: Date = .now) {
+        // Un minuteur oublié la veille ne doit pas empêcher de démarrer aujourd'hui
+        enforceAutoStops(now: now)
         guard runningSession(for: child.recordName) == nil else { return }
         // Reprise à distance par un parent : la session est rattachée à l'appareil de l'enfant,
         // qui programmera lui-même ses alertes après la synchro
@@ -145,6 +148,7 @@ final class FamilyStore {
     }
 
     func stop(child: ChildProfile, now: Date = .now) {
+        enforceAutoStops(now: now)
         guard let session = runningSession(for: child.recordName) else { return }
         session.end = now
         touch(session)
@@ -158,6 +162,59 @@ final class FamilyStore {
         Task {
             await notifications.cancelChildAlerts(sessionID: sessionID)
             await refreshAlerts()
+        }
+    }
+
+    /// Ferme les minuteurs qui ont atteint une heure de dépassement ou minuit.
+    /// L'heure de fin enregistrée est l'heure prévue de l'arrêt, pas celle où l'app s'en aperçoit.
+    @discardableResult
+    func enforceAutoStops(now: Date = .now) -> Bool {
+        let open = (try? context.fetch(FetchDescriptor<ScreenSession>(predicate: #Predicate { $0.end == nil }))) ?? []
+        guard !open.isEmpty else { return false }
+        let profiles = Dictionary(children.map { ($0.recordName, $0) }, uniquingKeysWith: { first, _ in first })
+        // Tous les arrêts sont calculés avant la première fermeture, qui changerait les suivants
+        let due: [(session: ScreenSession, date: Date)] = open.compactMap { session in
+            guard let child = profiles[session.childID],
+                  let autoStop = status(for: child, on: DayKey(session.start)).autoStop,
+                  // Laisse partir la notification programmée à la même heure
+                  now >= autoStop.date.addingTimeInterval(2) else { return nil }
+            return (session, autoStop.date)
+        }
+        guard !due.isEmpty else { return false }
+        for (session, date) in due {
+            session.end = max(date, session.start)
+            // Presque la date d'origine : une vraie pause faite sur un autre appareil,
+            // pas encore synchronisée, reste plus récente et l'emporte
+            session.modifiedAt = session.modifiedAt.addingTimeInterval(0.001)
+            if isOwn(session) {
+                LiveActivityService.shared.endAll()
+            }
+        }
+        save()
+        sync.enqueueSave(due.map(\.session.recordName))
+        Task { await refreshAlerts() }
+        return true
+    }
+
+    /// Synchronise d'abord (du temps a pu être ajouté ailleurs), puis applique les arrêts et recalcule les alertes
+    func syncAndRefresh() async {
+        await sync.syncNow()
+        enforceAutoStops()
+        await refreshAlerts()
+    }
+
+    /// App ouverte à l'heure de l'arrêt : il est appliqué tout de suite
+    private func scheduleAutoStop(at date: Date?) {
+        autoStopTask?.cancel()
+        guard let date else {
+            autoStopTask = nil
+            return
+        }
+        autoStopTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow) + 2.5))
+            guard !Task.isCancelled, let self else { return }
+            // Détaché de cette tâche, que refreshAlerts annule en reprogrammant l'arrêt suivant
+            Task { await self.syncAndRefresh() }
         }
     }
 
@@ -201,7 +258,7 @@ final class FamilyStore {
             predicate: #Predicate { $0.createdAt > since },
             sortBy: [SortDescriptor(\.createdAt)]
         ))) ?? []
-        let shouldNotify = session.isActive && sync.role == .participant
+        let shouldNotify = session.isActive && sync.role == .participant && sync.timerEventAlertsEnabled
         for event in recent where !seen.contains(event.recordName) {
             seen.insert(event.recordName)
             if shouldNotify {
@@ -349,21 +406,24 @@ final class FamilyStore {
     /// Reprogramme les notifications locales selon l'état courant (après une synchro ou une modification)
     func refreshAlerts() async {
         var childAlerts: [String: NotificationService.ChildAlert] = [:]
-        var parentAlerts: [String: (name: String, end: Date)] = [:]
+        var parentAlerts: [String: NotificationService.ParentAlert] = [:]
         let today = DayKey.today()
-        var ownActivity: (child: ChildProfile, end: Date, allowance: TimeInterval)?
+        var ownActivity: (child: ChildProfile, end: Date, allowance: TimeInterval, stop: Date)?
+        var nextStop: Date?
         for child in children {
             guard let running = runningSession(for: child.recordName) else { continue }
             let status = status(for: child, on: today)
-            guard let end = status.expectedEnd else { continue }
+            guard let end = status.expectedEnd, let autoStop = status.autoStop, autoStop.date > .now else { continue }
+            nextStop = min(nextStop ?? autoStop.date, autoStop.date)
             if isOwn(running) {
-                childAlerts[running.recordName] = .init(name: child.name, end: end, reminders: child.sortedReminders)
-                ownActivity = (child, end, status.allowance)
+                childAlerts[running.recordName] = .init(name: child.name, end: end, reminders: child.sortedReminders, autoStop: autoStop)
+                ownActivity = (child, end, status.allowance, autoStop.date)
             }
             if session.isActive {
-                parentAlerts[running.recordName] = (child.name, end)
+                parentAlerts[running.recordName] = .init(name: child.name, end: end, autoStop: autoStop)
             }
         }
+        scheduleAutoStop(at: nextStop)
         await notifications.reconcile(childAlerts: childAlerts, parentAlerts: parentAlerts)
 
         // Le minuteur a pu être mis en pause ou repris à distance : la Live Activity suit
@@ -373,7 +433,8 @@ final class FamilyStore {
                 emoji: ownActivity.child.emoji,
                 colorName: ownActivity.child.colorName,
                 expectedEnd: ownActivity.end,
-                allowanceMinutes: Int(ownActivity.allowance / 60)
+                allowanceMinutes: Int(ownActivity.allowance / 60),
+                autoStop: ownActivity.stop
             )
         } else {
             LiveActivityService.shared.endAll()

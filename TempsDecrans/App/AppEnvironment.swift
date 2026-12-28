@@ -28,6 +28,7 @@ final class AppEnvironment {
 
         sync.onRemoteChanges = { [store] in
             store.notifyNewTimerEvents()
+            store.enforceAutoStops()
             Task { await store.refreshAlerts() }
         }
         sync.onFamilyRemoved = { [session] in

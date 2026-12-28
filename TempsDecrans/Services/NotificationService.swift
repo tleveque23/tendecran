@@ -11,13 +11,23 @@ final class NotificationService: NSObject {
         let end: Date
         /// Minutes avant la fin choisies par le parent
         let reminders: [Int]
+        let autoStop: AutoStop
+    }
+
+    /// Minuteur en cours, suivi par un parent
+    struct ParentAlert {
+        let name: String
+        let end: Date
+        let autoStop: AutoStop
     }
 
     private let center = UNUserNotificationCenter.current()
     private let defaults = UserDefaults.standard
     private static let childPrefix = "child-end-"
     private static let warningPrefix = "child-warn-"
+    private static let childStopPrefix = "child-stop-"
     private static let parentPrefix = "parent-overrun-"
+    private static let parentStopPrefix = "parent-stop-"
     /// Heure d'envoi de chaque rappel programmé ou envoyé (identifiant → date)
     private static let reminderLogKey = "notifications.reminderLog"
 
@@ -32,7 +42,8 @@ final class NotificationService: NSObject {
     /// Retire toutes les alertes d'une session arrêtée sur cet appareil
     func cancelChildAlerts(sessionID: String) async {
         let ids = await center.pendingNotificationRequests().map(\.identifier).filter {
-            $0 == Self.childPrefix + sessionID || $0.hasPrefix(Self.warningPrefix + sessionID)
+            $0 == Self.childPrefix + sessionID || $0 == Self.childStopPrefix + sessionID
+                || $0.hasPrefix(Self.warningPrefix + sessionID)
         }
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
@@ -43,10 +54,24 @@ final class NotificationService: NSObject {
     /// - Parameters:
     ///   - childAlerts: sessions de l'enfant de cet appareil (session → alerte)
     ///   - parentAlerts: sessions en cours à surveiller si un parent est connecté
-    func reconcile(childAlerts: [String: ChildAlert], parentAlerts: [String: (name: String, end: Date)]) async {
+    func reconcile(childAlerts: [String: ChildAlert], parentAlerts: [String: ParentAlert]) async {
         let now = Date.now
         var log = (defaults.dictionary(forKey: Self.reminderLogKey) as? [String: Date]) ?? [:]
         var wanted = Set<String>()
+
+        for (sessionID, alert) in childAlerts {
+            // L'arrêt automatique est attendu même si le temps est déjà dépassé
+            let id = Self.childStopPrefix + sessionID
+            wanted.insert(id)
+            let content = UNMutableNotificationContent()
+            content.title = "Minuteur arrêté"
+            content.body = switch alert.autoStop.reason {
+            case .overrun: "\(alert.name), ton minuteur s'est arrêté : une heure de dépassement."
+            case .midnight: "\(alert.name), il est minuit : ton minuteur s'est arrêté et ton temps repart à zéro."
+            }
+            content.sound = .default
+            schedule(id: id, content: content, at: alert.autoStop.date)
+        }
 
         for (sessionID, alert) in childAlerts where alert.end > now {
             let recorded = Dictionary(uniqueKeysWithValues: alert.reminders.compactMap { minutes in
@@ -96,8 +121,29 @@ final class NotificationService: NSObject {
             schedule(id: id, content: content, at: alert.end)
         }
 
+        // Une heure de dépassement : vraie alarme sur l'iPhone et l'iPad des parents, même en mode silencieux.
+        // Sans l'autorisation (ou sur Mac), une notification la remplace.
+        let alarms = await OverrunAlarmService.shared.reconcile(
+            parentAlerts.filter { $0.value.autoStop.reason == .overrun }.mapValues { (name: $0.name, date: $0.autoStop.date) }
+        )
+        for (sessionID, alert) in parentAlerts where !alarms.contains(sessionID) {
+            let id = Self.parentStopPrefix + sessionID
+            wanted.insert(id)
+            let content = UNMutableNotificationContent()
+            content.title = "Minuteur arrêté"
+            content.sound = .default
+            switch alert.autoStop.reason {
+            case .overrun:
+                content.body = "\(alert.name) a dépassé son temps d'écran d'une heure. Le minuteur a été arrêté."
+                content.interruptionLevel = .timeSensitive
+            case .midnight:
+                content.body = "Le minuteur de \(alert.name) tournait encore à minuit. Il a été arrêté et repart à zéro pour la nouvelle journée."
+            }
+            schedule(id: id, content: content, at: alert.autoStop.date)
+        }
+
         // Alertes devenues inutiles : minuteur arrêté, rappel retiré, fin repoussée…
-        let ownPrefixes = [Self.childPrefix, Self.warningPrefix, Self.parentPrefix]
+        let ownPrefixes = [Self.childPrefix, Self.childStopPrefix, Self.warningPrefix, Self.parentPrefix, Self.parentStopPrefix]
         let obsolete = await center.pendingNotificationRequests().map(\.identifier).filter { id in
             ownPrefixes.contains { id.hasPrefix($0) } && !wanted.contains(id)
         }

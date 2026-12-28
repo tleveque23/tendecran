@@ -32,6 +32,7 @@ struct SettingsView: View {
                 familySection
                 childrenSection
                 parentsSection
+                ParentAlertsSection()
                 iCloudSection
                 deviceSection
             }
@@ -176,8 +177,11 @@ struct SettingsView: View {
 
     private var iCloudSection: some View {
         Section {
-            LabeledContent("État") {
+            HStack {
+                Text("État")
+                Spacer()
                 SyncStatusLabel()
+                    .foregroundStyle(.secondary)
             }
 
             switch sync.role {

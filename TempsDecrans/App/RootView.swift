@@ -35,14 +35,22 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active, !families.isEmpty else { return }
             store.checkOverruns()
-            Task {
-                await sync.syncNow()
-                await store.refreshAlerts()
-            }
+            Task { await store.syncAndRefresh() }
+        }
+        // Connexion ou sortie du mode parent : les alertes des parents changent sur cet appareil
+        .onChange(of: isAdmin) {
+            Task { await store.refreshAlerts() }
         }
         .task(id: families.isEmpty) {
             if !families.isEmpty && !ProcessInfo.processInfo.arguments.contains("-noNotificationPrompt") {
                 await NotificationService.shared.requestAuthorization()
+            }
+        }
+        .task(id: isAdmin) {
+            // L'alarme de dépassement ne concerne que les parents
+            guard isAdmin, !ProcessInfo.processInfo.arguments.contains("-noNotificationPrompt") else { return }
+            if await OverrunAlarmService.shared.requestAuthorizationIfNeeded() {
+                await store.refreshAlerts()
             }
         }
     }

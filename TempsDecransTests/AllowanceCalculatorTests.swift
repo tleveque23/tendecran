@@ -200,3 +200,26 @@ struct ReminderPlannerTests {
         #expect(plan == ReminderPlanner.Plan())
     }
 }
+
+@Suite("Arrêt automatique")
+struct AutoStopTests {
+    let start = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test("Une heure après la fin du temps accordé")
+    func overrun() {
+        let stop = AutoStop.date(runningSince: start, remaining: 1800, dayEnd: start.addingTimeInterval(36_000))
+        #expect(stop == AutoStop(date: start.addingTimeInterval(5400), reason: .overrun))
+    }
+
+    @Test("Minuit arrive avant l'heure de dépassement")
+    func midnight() {
+        let end = start.addingTimeInterval(5400)
+        #expect(AutoStop.date(runningSince: start, remaining: 1800, dayEnd: end) == AutoStop(date: end, reason: .midnight))
+    }
+
+    @Test("Relancé après l'arrêt : une heure de plus au maximum")
+    func restarted() {
+        let stop = AutoStop.date(runningSince: start, remaining: -3600, dayEnd: start.addingTimeInterval(36_000))
+        #expect(stop == AutoStop(date: start.addingTimeInterval(3600), reason: .overrun))
+    }
+}

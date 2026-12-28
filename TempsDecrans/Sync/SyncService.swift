@@ -34,6 +34,8 @@ final class SyncService {
     private(set) var status: Status = .disabled
     private(set) var lastSyncDate: Date?
     private(set) var shareURL: URL?
+    /// Notification à chaque démarrage ou arrêt du minuteur par l'enfant
+    private(set) var timerEventAlertsEnabled = true
     /// Dernières erreurs iCloud, affichées dans le diagnostic (la plus récente en premier)
     private(set) var recentErrors: [String] = []
 
@@ -52,6 +54,8 @@ final class SyncService {
         static let zoneOwner = "sync.zoneOwner"
         static let shareURL = "sync.shareURL"
         static let lastSync = "sync.lastSync"
+        static let subscriptionsVersion = "sync.subscriptionsVersion"
+        static let timerEventAlerts = "sync.timerEventAlerts"
     }
 
     private var container: CKContainer { CKContainer(identifier: Self.containerIdentifier) }
@@ -70,6 +74,7 @@ final class SyncService {
         role = Role(rawValue: defaults.string(forKey: Keys.role) ?? "") ?? .none
         shareURL = defaults.url(forKey: Keys.shareURL)
         lastSyncDate = defaults.object(forKey: Keys.lastSync) as? Date
+        timerEventAlertsEnabled = defaults.object(forKey: Keys.timerEventAlerts) as? Bool ?? true
     }
 
     var isEnabled: Bool { role != .none }
@@ -91,20 +96,52 @@ final class SyncService {
     /// Abonnements aux notifications push du parent administrateur (dépassement, démarrage et pause du minuteur).
     /// Installés une fois par version : les familles créées avant l'ajout d'un abonnement le reçoivent ainsi au lancement.
     private func installSubscriptionsIfNeeded() async {
-        let key = "sync.subscriptionsVersion"
-        let version = 2
-        guard role == .owner, let zoneID, defaults.integer(forKey: key) < version else { return }
+        let version = 3
+        let installed = defaults.integer(forKey: Keys.subscriptionsVersion)
+        guard role == .owner, let zoneID, installed < version else { return }
         do {
-            try await installOverrunSubscription(zoneID: zoneID)
-            try await installTimerEventSubscription(zoneID: zoneID)
-            defaults.set(version, forKey: key)
+            // Le choix a pu être fait sur un autre appareil du même compte : on le conserve
+            await refreshTimerEventAlerts()
+            if installed < 2 {
+                try await installOverrunSubscription(zoneID: zoneID)
+            }
+            try await installTimerEventSubscription(zoneID: zoneID, visible: timerEventAlertsEnabled)
+            defaults.set(version, forKey: Keys.subscriptionsVersion)
         } catch {
             logger.error("Abonnements push impossibles : \(error.localizedDescription)")
         }
     }
 
+    /// Relit le réglage dans iCloud : chez l'administrateur, il vaut pour tous les appareils de son compte
+    func refreshTimerEventAlerts() async {
+        guard role == .owner,
+              let subscription = try? await container.privateCloudDatabase.subscription(for: Self.timerEventSubscriptionID) else { return }
+        storeTimerEventAlerts(subscription.notificationInfo?.alertLocalizationKey != nil)
+    }
+
+    /// Active ou coupe la notification de démarrage et d'arrêt.
+    /// Coupée, elle reste un signal silencieux : l'app en a besoin pour programmer l'alarme de dépassement.
+    func setTimerEventAlerts(_ enabled: Bool) async throws {
+        let previous = timerEventAlertsEnabled
+        storeTimerEventAlerts(enabled)
+        guard role == .owner, let zoneID else { return }
+        do {
+            try await installTimerEventSubscription(zoneID: zoneID, visible: enabled)
+        } catch {
+            storeTimerEventAlerts(previous)
+            // L'ancien abonnement a pu être retiré : il sera réinstallé au prochain lancement
+            defaults.set(2, forKey: Keys.subscriptionsVersion)
+            throw error
+        }
+    }
+
+    private func storeTimerEventAlerts(_ enabled: Bool) {
+        timerEventAlertsEnabled = enabled
+        defaults.set(enabled, forKey: Keys.timerEventAlerts)
+    }
+
     /// Notification visible chez le parent administrateur quand l'enfant démarre ou met en pause son minuteur
-    private func installTimerEventSubscription(zoneID: CKRecordZone.ID) async throws {
+    private func installTimerEventSubscription(zoneID: CKRecordZone.ID, visible: Bool) async throws {
         let subscription = CKQuerySubscription(
             recordType: SyncRecordType.timerEvent.rawValue,
             predicate: NSPredicate(value: true),
@@ -113,13 +150,23 @@ final class SyncService {
         )
         subscription.zoneID = zoneID
         let info = CKSubscription.NotificationInfo()
-        info.titleLocalizationKey = "TIMER_EVENT_TITLE"
-        info.titleLocalizationArgs = [Field.childName]
-        info.alertLocalizationKey = "TIMER_EVENT_BODY"
-        info.alertLocalizationArgs = [Field.message]
-        info.soundName = "default"
+        // Réveille aussi l'app, pour qu'elle programme ou annule l'alarme de dépassement
+        info.shouldSendContentAvailable = true
+        if visible {
+            info.titleLocalizationKey = "TIMER_EVENT_TITLE"
+            info.titleLocalizationArgs = [Field.childName]
+            info.alertLocalizationKey = "TIMER_EVENT_BODY"
+            info.alertLocalizationArgs = [Field.message]
+            info.soundName = "default"
+        }
         subscription.notificationInfo = info
-        _ = try await container.privateCloudDatabase.modifySubscriptions(saving: [subscription], deleting: [])
+        let database = container.privateCloudDatabase
+        // Un abonnement existant ne se modifie pas de façon fiable : on le remplace
+        do {
+            _ = try await database.deleteSubscription(withID: Self.timerEventSubscriptionID)
+        } catch let error as CKError where error.code == .unknownItem {
+        }
+        _ = try await database.save(subscription)
     }
 
     func syncNow() async {
@@ -400,7 +447,9 @@ final class SyncService {
         engine = nil
         try? FileManager.default.removeItem(at: stateURL)
         defaults.removeObject(forKey: Keys.zoneOwner)
-        defaults.removeObject(forKey: "sync.subscriptionsVersion")
+        defaults.removeObject(forKey: Keys.subscriptionsVersion)
+        defaults.removeObject(forKey: Keys.timerEventAlerts)
+        timerEventAlertsEnabled = true
         defaults.removeObject(forKey: Keys.lastSync)
         setShareURL(nil)
         setRole(.none)

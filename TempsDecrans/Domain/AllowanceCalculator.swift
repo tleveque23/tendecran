@@ -6,6 +6,33 @@ nonisolated struct SessionInterval: Sendable, Equatable {
     let end: Date?
 }
 
+/// Arrêt automatique d'un minuteur oublié
+nonisolated struct AutoStop: Sendable, Equatable {
+    enum Reason: Sendable {
+        /// Une heure de dépassement
+        case overrun
+        /// Fin de la journée
+        case midnight
+    }
+
+    let date: Date
+    let reason: Reason
+
+    /// Dépassement toléré avant l'arrêt
+    static let overrunLimit: TimeInterval = 60 * 60
+
+    /// - Parameters:
+    ///   - runningSince: début de la session en cours
+    ///   - remaining: temps restant au début de cette session (négatif si déjà en dépassement)
+    ///   - dayEnd: minuit
+    static func date(runningSince: Date, remaining: TimeInterval, dayEnd: Date) -> AutoStop {
+        // Limite déjà atteinte avant ce départ : l'enfant peut relancer, pour une heure au plus
+        let delay = remaining + overrunLimit
+        let limit = runningSince.addingTimeInterval(delay > 1 ? delay : overrunLimit)
+        return limit < dayEnd ? AutoStop(date: limit, reason: .overrun) : AutoStop(date: dayEnd, reason: .midnight)
+    }
+}
+
 /// État calculé d'une journée pour un enfant
 nonisolated struct DayStatus: Sendable, Equatable {
     let day: DayKey
@@ -24,7 +51,7 @@ nonisolated struct DayStatus: Sendable, Equatable {
 
     func used(at now: Date) -> TimeInterval {
         guard let runningSince else { return usedClosed }
-        let end = min(now, dayEnd)
+        let end = min(now, autoStop?.date ?? dayEnd)
         return usedClosed + max(0, end.timeIntervalSince(runningSince))
     }
 
@@ -47,6 +74,12 @@ nonisolated struct DayStatus: Sendable, Equatable {
         let used = used(at: now)
         guard allowance > 0 else { return used > 0 ? 1 : 0 }
         return used / allowance
+    }
+
+    /// Arrêt automatique de la session en cours : après une heure de dépassement, au plus tard à minuit.
+    /// Fait partie du calcul : le résultat est le même sur tous les appareils, même si aucun n'était actif à cette heure.
+    var autoStop: AutoStop? {
+        runningSince.map { AutoStop.date(runningSince: $0, remaining: allowance - usedClosed, dayEnd: dayEnd) }
     }
 
     /// Moment où le temps accordé sera écoulé si le minuteur continue
@@ -86,10 +119,10 @@ nonisolated enum AllowanceCalculator {
             if let end = session.end {
                 let overlap = min(end, interval.end).timeIntervalSince(max(session.start, interval.start))
                 usedClosed += max(0, overlap)
-            } else {
-                let start = max(session.start, interval.start)
-                runningSince = min(runningSince ?? start, start)
+            } else if session.start >= interval.start {
+                runningSince = min(runningSince ?? session.start, session.start)
             }
+            // Session encore ouverte commencée la veille : elle s'est arrêtée à minuit, la journée repart de zéro
         }
 
         return DayStatus(
