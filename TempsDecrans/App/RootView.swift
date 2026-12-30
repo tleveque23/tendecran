@@ -48,7 +48,7 @@ struct RootView: View {
         }
         .task(id: isAdmin) {
             // L'alarme de dépassement ne concerne que les parents
-            guard isAdmin, !ProcessInfo.processInfo.arguments.contains("-noNotificationPrompt") else { return }
+            guard isAdmin, ParentAlertPreferences.overrun, !ProcessInfo.processInfo.arguments.contains("-noNotificationPrompt") else { return }
             if await OverrunAlarmService.shared.requestAuthorizationIfNeeded() {
                 await store.refreshAlerts()
             }

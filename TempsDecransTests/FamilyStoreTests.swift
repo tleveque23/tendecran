@@ -64,6 +64,34 @@ struct FamilyStoreTests {
         #expect(events.first { $0.kind == "pause" }?.message == "Gabriel a mis son minuteur en pause. Il reste 1 h 10.")
     }
 
+    @Test("Un événement reçu par la synchro est signalé une seule fois, jamais sur l'appareil qui a agi")
+    func timerEventNotices() throws {
+        let (store, child) = try makeStore()
+        store.start(child: child)
+        #expect(store.newTimerEvents().isEmpty)
+
+        let received = TimerEvent(childID: child.recordName, childName: child.name, message: "reçu")
+        let old = TimerEvent(childID: child.recordName, childName: child.name, message: "ancien")
+        old.createdAt = .now.addingTimeInterval(-2 * 3600)
+        store.context.insert(received)
+        store.context.insert(old)
+        try store.context.save()
+        #expect(store.newTimerEvents().map(\.message) == ["reçu"])
+        #expect(store.newTimerEvents().isEmpty)
+    }
+
+    @Test("Démarrage à distance par un parent : l'autre parent est prévenu aussi")
+    func remoteTimerEvent() throws {
+        let (store, child) = try makeStore()
+        let parent = ParentProfile(name: "Thierry", isOwner: true)
+        store.context.insert(parent)
+        store.session.signIn(parentID: parent.recordName)
+        defer { store.session.signOut() }
+        store.start(child: child, now: dayStart.addingTimeInterval(10 * 3600))
+        let events = try store.context.fetch(FetchDescriptor<TimerEvent>())
+        #expect(events.map(\.message) == ["Gabriel : minuteur démarré par Thierry. Il reste 1 h 30."])
+    }
+
     private func makeStore(minutes: Int = 90) throws -> (FamilyStore, ChildProfile) {
         let context = try makeContainer().mainContext
         let session = AdminSession()

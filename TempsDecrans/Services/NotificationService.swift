@@ -123,10 +123,12 @@ final class NotificationService: NSObject {
 
         // Une heure de dépassement : vraie alarme sur l'iPhone et l'iPad des parents, même en mode silencieux.
         // Sans l'autorisation (ou sur Mac), une notification la remplace.
+        // Le parent peut couper cette alerte dans les réglages ; celle de minuit reste.
+        let stopAlerts = parentAlerts.filter { $0.value.autoStop.reason != .overrun || ParentAlertPreferences.overrun }
         let alarms = await OverrunAlarmService.shared.reconcile(
-            parentAlerts.filter { $0.value.autoStop.reason == .overrun }.mapValues { (name: $0.name, date: $0.autoStop.date) }
+            stopAlerts.filter { $0.value.autoStop.reason == .overrun }.mapValues { (name: $0.name, date: $0.autoStop.date) }
         )
-        for (sessionID, alert) in parentAlerts where !alarms.contains(sessionID) {
+        for (sessionID, alert) in stopAlerts where !alarms.contains(sessionID) {
             let id = Self.parentStopPrefix + sessionID
             wanted.insert(id)
             let content = UNMutableNotificationContent()

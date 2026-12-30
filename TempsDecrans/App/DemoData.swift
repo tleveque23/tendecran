@@ -31,6 +31,14 @@ enum DemoData {
             let left = store.status(for: first, on: .today()).remaining(at: .now)
             store.start(child: first, now: .now.addingTimeInterval(-(left + AutoStop.overrunLimit) + 25))
         }
+        // `-demoTimerEvent` : un démarrage fait sur l'appareil de l'enfant est reçu dans 8 secondes
+        if arguments.contains("-demoTimerEvent") {
+            Task {
+                try? await Task.sleep(for: .seconds(8))
+                store.context.insert(TimerEvent(childID: first.recordName, childName: first.name, message: "\(first.name) a démarré son minuteur. Il reste 1 h 30."))
+                store.notifyNewTimerEvents()
+            }
+        }
         if let index = arguments.firstIndex(of: "-demoScreen"), arguments.indices.contains(index + 1) {
             switch arguments[index + 1] {
             case "parent":

@@ -482,30 +482,6 @@
     "Ou collez le lien d'invitation" : {
 
     },
-    "OVERRUN_ALERT_BODY" : {
-      "comment" : "Notification push reçue par le parent administrateur. %@ = prénom de l'enfant.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ a dépassé son temps d'écran d'aujourd'hui."
-          }
-        }
-      }
-    },
-    "OVERRUN_ALERT_TITLE" : {
-      "comment" : "Titre de la notification push de dépassement.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temps d'écran dépassé"
-          }
-        }
-      }
-    },
     "par %@" : {
 
     },
@@ -721,30 +697,6 @@
     },
     "Temps restant" : {
 
-    },
-    "TIMER_EVENT_BODY" : {
-      "comment" : "Texte de la notification push de démarrage ou de pause du minuteur, rédigé par l'appareil de l'enfant. %@ = message complet.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
-    },
-    "TIMER_EVENT_TITLE" : {
-      "comment" : "Titre de la notification push reçue par le parent administrateur quand l'enfant démarre ou met en pause son minuteur. %@ = prénom de l'enfant.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
     },
     "Total : %@ par semaine. Vous pourrez créer des exceptions dans le calendrier." : {
 
