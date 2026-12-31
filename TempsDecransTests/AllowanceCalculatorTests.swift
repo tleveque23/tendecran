@@ -223,3 +223,26 @@ struct AutoStopTests {
         #expect(stop == AutoStop(date: start.addingTimeInterval(3600), reason: .overrun))
     }
 }
+
+@Suite("Alerte de temps écoulé des parents")
+struct TimeUpPlannerTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    @Test("Fin à venir : programmée, même si une fin précédente a déjà été signalée")
+    func upcoming() {
+        #expect(TimeUpPlanner.action(end: now.addingTimeInterval(60), now: now, recorded: nil) == .schedule)
+        #expect(TimeUpPlanner.action(end: now.addingTimeInterval(60), now: now, recorded: now.addingTimeInterval(-600)) == .schedule)
+    }
+
+    @Test("Démarrage reçu après la fin : envoyée tout de suite, une seule fois")
+    func late() {
+        let end = now.addingTimeInterval(-600)
+        #expect(TimeUpPlanner.action(end: end, now: now, recorded: nil) == .sendNow)
+        #expect(TimeUpPlanner.action(end: end, now: now, recorded: now) == .alreadySent)
+    }
+
+    @Test("Temps retiré par un parent : la fin programmée plus tard est avancée")
+    func shortened() {
+        #expect(TimeUpPlanner.action(end: now.addingTimeInterval(-60), now: now, recorded: now.addingTimeInterval(900)) == .sendNow)
+    }
+}

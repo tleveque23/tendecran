@@ -2,6 +2,9 @@ import Foundation
 import CloudKit
 import SwiftData
 import os
+#if os(iOS)
+import UIKit
+#endif
 
 /// Synchronisation CloudKit via CKSyncEngine.
 ///
@@ -114,6 +117,32 @@ final class SyncService {
             logger.error("Synchronisation manuelle échouée : \(detail)")
             recordError("Synchro : \(detail)")
             status = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Envoie tout de suite les changements en attente, même si l'app passe en arrière-plan :
+    /// l'enfant démarre souvent son minuteur juste avant d'ouvrir une autre app.
+    /// En cas d'échec, CKSyncEngine garde les changements et réessaie.
+    func sendNow() {
+        guard let engine else { return }
+#if os(iOS)
+        var background = UIBackgroundTaskIdentifier.invalid
+        let finish = {
+            guard background != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(background)
+            background = .invalid
+        }
+        background = UIApplication.shared.beginBackgroundTask(withName: "Envoi iCloud") { finish() }
+#endif
+        Task {
+            do {
+                try await engine.sendChanges()
+            } catch {
+                logger.error("Envoi immédiat échoué : \(Self.describe(error))")
+            }
+#if os(iOS)
+            finish()
+#endif
         }
     }
 

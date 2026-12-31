@@ -43,6 +43,23 @@ nonisolated enum ReminderPlanner {
     }
 }
 
+/// Décide quand prévenir un parent que le temps d'un enfant est écoulé.
+/// Le démarrage du minuteur peut n'arriver par la synchro qu'après la fin : l'alerte part alors tout de suite.
+nonisolated enum TimeUpPlanner {
+    enum Action: Equatable {
+        case schedule
+        case sendNow
+        case alreadySent
+    }
+
+    /// - Parameter recorded: heure d'envoi déjà enregistrée pour cette session sur cet appareil
+    static func action(end: Date, now: Date, recorded: Date?) -> Action {
+        if end > now { return .schedule }
+        if let recorded, recorded <= now { return .alreadySent }
+        return .sendNow
+    }
+}
+
 extension ChildProfile {
     /// Rappels triés du plus tôt au plus tard (30, 20, 5…)
     var sortedReminders: [Int] {

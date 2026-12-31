@@ -9,6 +9,7 @@ final class FamilyStore {
     @ObservationIgnored let session: AdminSession
     @ObservationIgnored private let notifications = NotificationService.shared
     @ObservationIgnored private var autoStopTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init(context: ModelContext, sync: SyncService, session: AdminSession) {
         self.context = context
@@ -140,6 +141,7 @@ final class FamilyStore {
         context.insert(session)
         touch(session)
         recordTimerEvent(.start, child: child, session: session, now: now)
+        sync.sendNow()
 
         // Rappels, fin du temps et Live Activity sont recalculés à partir de l'état courant
         Task { await refreshAlerts() }
@@ -154,6 +156,7 @@ final class FamilyStore {
             LiveActivityService.shared.endAll()
         }
         recordTimerEvent(.pause, child: child, session: session, now: now)
+        sync.sendNow()
         let sessionID = session.recordName
         Task {
             await notifications.cancelChildAlerts(sessionID: sessionID)
@@ -324,6 +327,7 @@ final class FamilyStore {
         )
         context.insert(event)
         touch(event)
+        sync.sendNow()
     }
 
     /// Vérifie les dépassements de tous les minuteurs lancés sur cet appareil
@@ -425,7 +429,19 @@ final class FamilyStore {
     // MARK: - Alertes
 
     /// Reprogramme les notifications locales selon l'état courant (après une synchro ou une modification)
+    /// Les recalculs se suivent un par un : un calcul plus ancien ne doit pas retirer
+    /// les alertes que le suivant vient de programmer.
     func refreshAlerts() async {
+        let previous = refreshTask
+        let task = Task {
+            await previous?.value
+            await rebuildAlerts()
+        }
+        refreshTask = task
+        await task.value
+    }
+
+    private func rebuildAlerts() async {
         var childAlerts: [String: NotificationService.ChildAlert] = [:]
         var parentAlerts: [String: NotificationService.ParentAlert] = [:]
         let today = DayKey.today()

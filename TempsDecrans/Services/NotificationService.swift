@@ -30,6 +30,8 @@ final class NotificationService: NSObject {
     private static let parentStopPrefix = "parent-stop-"
     /// Heure d'envoi de chaque rappel programmé ou envoyé (identifiant → date)
     private static let reminderLogKey = "notifications.reminderLog"
+    /// Heure d'envoi de l'alerte « temps écoulé » des parents (session → date)
+    private static let timeUpLogKey = "notifications.timeUpLog"
 
     func requestAuthorization() async {
         _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
@@ -110,16 +112,29 @@ final class NotificationService: NSObject {
             schedule(id: endID, content: content, at: alert.end)
         }
 
-        for (sessionID, alert) in parentAlerts where alert.end > now {
+        // Temps écoulé : programmé dès que le minuteur tourne, ou envoyé tout de suite
+        // si cet appareil n'apprend le démarrage qu'après la fin
+        var timeUpLog = (defaults.dictionary(forKey: Self.timeUpLogKey) as? [String: Date]) ?? [:]
+        for (sessionID, alert) in parentAlerts {
+            guard ParentAlertPreferences.timeUp else {
+                // Réactiver l'alerte ne doit pas signaler un dépassement déjà passé
+                timeUpLog[sessionID] = alert.end <= now ? now : nil
+                continue
+            }
             let id = Self.parentPrefix + sessionID
             wanted.insert(id)
-            let content = UNMutableNotificationContent()
-            content.title = "Temps d'écran dépassé"
-            content.body = "\(alert.name) a atteint sa limite d'aujourd'hui et le minuteur tourne encore."
-            content.sound = .default
-            content.interruptionLevel = .timeSensitive
-            schedule(id: id, content: content, at: alert.end)
+            switch TimeUpPlanner.action(end: alert.end, now: now, recorded: timeUpLog[sessionID]) {
+            case .schedule:
+                timeUpLog[sessionID] = alert.end
+                schedule(id: id, content: timeUpContent(for: alert, now: now), at: alert.end)
+            case .sendNow:
+                timeUpLog[sessionID] = now
+                schedule(id: id, content: timeUpContent(for: alert, now: now), at: now)
+            case .alreadySent:
+                break
+            }
         }
+        defaults.set(timeUpLog.filter { parentAlerts.keys.contains($0.key) }, forKey: Self.timeUpLogKey)
 
         // Une heure de dépassement : vraie alarme sur l'iPhone et l'iPad des parents, même en mode silencieux.
         // Sans l'autorisation (ou sur Mac), une notification la remplace.
@@ -154,6 +169,19 @@ final class NotificationService: NSObject {
         // On ne garde l'historique que des sessions encore en cours
         log = log.filter { key, _ in childAlerts.keys.contains { key.hasPrefix(Self.warningPrefix + $0 + "-") } }
         defaults.set(log, forKey: Self.reminderLogKey)
+    }
+
+    private func timeUpContent(for alert: ParentAlert, now: Date) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = "Temps d'écran écoulé"
+        // Reçue en retard : l'heure évite une fausse impression
+        let time = now.timeIntervalSince(alert.end) > 120
+            ? " à \(alert.end.formatted(date: .omitted, time: .shortened))"
+            : ""
+        content.body = "\(alert.name) a atteint sa limite d'aujourd'hui\(time) et le minuteur tourne encore."
+        content.sound = .default
+        content.interruptionLevel = ParentAlertPreferences.timeUpPriority ? .timeSensitive : .active
+        return content
     }
 
     private func reminderContent(name: String, minutes: Int, end: Date) -> UNMutableNotificationContent {

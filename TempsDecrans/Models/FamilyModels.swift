@@ -174,7 +174,7 @@ nonisolated final class ScreenSession: SyncableModel {
 }
 
 /// Créé par l'appareil de l'enfant lorsque le temps accordé est dépassé.
-/// Déclenche une notification push chez le parent administrateur.
+/// Son envoi réveille les appareils des parents, qui recalculent alors leurs alertes.
 @Model
 nonisolated final class OverrunEvent: SyncableModel {
     static let syncType = SyncRecordType.overrun

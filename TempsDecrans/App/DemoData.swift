@@ -31,6 +31,14 @@ enum DemoData {
             let left = store.status(for: first, on: .today()).remaining(at: .now)
             store.start(child: first, now: .now.addingTimeInterval(-(left + AutoStop.overrunLimit) + 25))
         }
+        // `-demoTimeUp` : le temps est écoulé dans 40 secondes ; `-demoTimeUpLate` : il l'est depuis 10 minutes
+        let isLate = arguments.contains("-demoTimeUpLate")
+        if isLate || arguments.contains("-demoTimeUp"), store.runningSession(for: first.recordName) == nil {
+            let left = store.status(for: first, on: .today()).remaining(at: .now)
+            store.addAdjustment(child: first, day: .today(), minutes: 20 - Int(left / 60), reason: "Démo")
+            let remaining = store.status(for: first, on: .today()).remaining(at: .now)
+            store.start(child: first, now: .now.addingTimeInterval(-remaining + (isLate ? -600 : 40)))
+        }
         // `-demoTimerEvent` : un démarrage fait sur l'appareil de l'enfant est reçu dans 8 secondes
         if arguments.contains("-demoTimerEvent") {
             Task {

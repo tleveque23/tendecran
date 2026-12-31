@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Alertes reçues par les parents sur cet appareil : démarrage et arrêt du minuteur, alarme de dépassement
+/// Alertes reçues par les parents sur cet appareil : démarrage et arrêt du minuteur, temps écoulé, alarme de dépassement
 struct ParentAlertsSection: View {
     @Environment(FamilyStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(ParentAlertPreferences.timerEventsKey) private var timerEvents = true
+    @AppStorage(ParentAlertPreferences.timeUpKey) private var timeUp = true
+    @AppStorage(ParentAlertPreferences.timeUpPriorityKey) private var timeUpPriority = true
     @AppStorage(ParentAlertPreferences.overrunKey) private var overrun = true
     @State private var alarmAccess = OverrunAlarmService.shared.access
 
@@ -14,6 +16,24 @@ struct ParentAlertsSection: View {
             Toggle(isOn: $timerEvents) {
                 Label("Démarrage et arrêt du minuteur", systemImage: "playpause")
             }
+            Toggle(isOn: $timeUp) {
+                Label("Temps écoulé", systemImage: "hourglass.bottomhalf.filled")
+            }
+            if timeUp {
+                Toggle(isOn: $timeUpPriority) {
+                    Label("Temps écoulé : prioritaire", systemImage: "bell.badge")
+                }
+            }
+        } header: {
+            Text("Alertes des parents")
+        } footer: {
+            Text("Une notification prioritaire s'affiche même pendant un mode Concentration, si celui-ci autorise les notifications urgentes. Elle ne sonne pas en mode silencieux.")
+        }
+        .onChange(of: [timeUp, timeUpPriority]) {
+            // Reprogramme tout de suite l'alerte du minuteur en cours
+            Task { await store.refreshAlerts() }
+        }
+        Section {
             Toggle(isOn: $overrun) {
                 if alarmAccess == .unavailable {
                     Label("Notification à 1 h de dépassement", systemImage: "bell")
@@ -24,8 +44,6 @@ struct ParentAlertsSection: View {
             if overrun && alarmAccess == .notDetermined {
                 Button("Autoriser l'alarme") { requestAlarm() }
             }
-        } header: {
-            Text("Alertes des parents")
         } footer: {
             Text(footer)
         }
